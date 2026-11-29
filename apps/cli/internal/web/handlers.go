@@ -265,9 +265,25 @@ func handleGraph(dp *DataProvider) http.HandlerFunc {
 			return
 		}
 
-		g := graph.NewGraph(tasks)
-		writeJSON(w, g.ToJSON())
+		writeJSON(w, graphJSON(tasks))
 	}
+}
+
+// graphJSON is the dependency graph JSON with each node's recorded parent added.
+func graphJSON(tasks []*model.Task) map[string]any {
+	parents := make(map[string]string, len(tasks))
+	for _, t := range tasks {
+		if t.Parent != "" {
+			parents[t.ID] = t.Parent
+		}
+	}
+	result := graph.NewGraph(tasks).ToJSON()
+	for _, node := range result["nodes"].([]map[string]any) {
+		if p, ok := parents[node["id"].(string)]; ok {
+			node["parent"] = p
+		}
+	}
+	return result
 }
 
 func handleGraphMermaid(dp *DataProvider) http.HandlerFunc {
