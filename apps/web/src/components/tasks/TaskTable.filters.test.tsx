@@ -45,3 +45,26 @@ describe("TaskTable phase toggle", () => {
     expect(screen.getByText("Showing 1 of 3 tasks")).toBeInTheDocument();
   });
 });
+
+describe("TaskTable tree filter", () => {
+  it("keeps matches attached to their ancestors in the whole-tracker order", async () => {
+    const tasks = [
+      ["FX-01", "FX-04", ["FX-02"], ["hit"]],
+      ["FX-02", "FX-05", ["FX-03"], null],
+      ["FX-03", "FX-07", null, ["hit"]],
+      ["FX-04", "", null, null],
+      ["FX-05", "FX-04", null, null],
+      ["FX-06", "", null, null],
+      ["FX-07", "FX-06", null, null],
+    ].map(([id, parent, dependencies, tags]) =>
+      makeTask({ id, parent, dependencies, tags, title: id, status: "pending" } as Partial<Task>),
+    );
+    renderWithRouter(<TaskTable tasks={tasks} initialTags={["hit"]} />);
+    const rows = [...screen.getByRole("grid").querySelectorAll("tr[id^='task-row-']")].map(
+      (tr) => "  ".repeat(Number(tr.getAttribute("aria-level")) - 1) + tr.querySelector("td a")!.textContent,
+    );
+    // Accounts stays first and Account profile stays indented, even though ID order would differ.
+    expect(rows).toEqual(["FX-06", "  FX-07", "    FX-03", "FX-04", "  FX-01"]);
+    expect(screen.getByText("Showing 2 of 7 tasks")).toBeInTheDocument();
+  });
+});

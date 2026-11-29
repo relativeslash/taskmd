@@ -1,10 +1,4 @@
-import {
-  getCoreRowModel,
-  getSortedRowModel,
-  getFilteredRowModel,
-  useReactTable,
-  type SortingState,
-} from "@tanstack/react-table";
+import type { SortingState } from "@tanstack/react-table";
 import { useState, useMemo, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { Task } from "../../api/types.ts";
@@ -17,6 +11,7 @@ import { toggleInSet, effectiveStatus } from "./TaskTable/utils.ts";
 import { applyFilters, hasActiveFilters as checkActiveFilters } from "./TaskTable/filters.ts";
 import { MobileCardList } from "./TaskTable/MobileCardList.tsx";
 import { DesktopTable } from "./TaskTable/DesktopTable.tsx";
+import { useTaskTree } from "./TaskTable/useTaskTree.ts";
 
 interface TaskTableProps {
   tasks: Task[];
@@ -129,19 +124,9 @@ export function TaskTable({ tasks, initialTags, initialStatuses, initialPrioriti
     [selectedTags, toggleTag, taskStatusMap, showPhase],
   );
 
-  const table = useReactTable({
-    data: filteredTasks,
-    columns,
-    state: { sorting, globalFilter },
-    onSortingChange: setSorting,
-    onGlobalFilterChange: setGlobalFilter,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-  });
-
-  const rows = table.getRowModel().rows;
-  const visibleCount = rows.length;
+  const { table, rows, tree, visibleCount, toggleCollapsed } = useTaskTree(
+    tasks, filteredTasks, columns, sorting, setSorting, globalFilter, setGlobalFilter,
+  );
 
   return (
     <div>
@@ -211,7 +196,7 @@ export function TaskTable({ tasks, initialTags, initialStatuses, initialPrioriti
         hasActiveFilters={hasActiveFilters}
       />
       <MobileCardList rows={rows} onClearFilters={clearFilters} showPhase={showPhase} />
-      <DesktopTable table={table} rows={rows} columns={columns} clearFilters={clearFilters} />
+      <DesktopTable table={table} rows={rows} columns={columns} clearFilters={clearFilters} tree={tree} onToggle={toggleCollapsed} />
       <p className="mt-2 text-xs text-gray-400">
         Showing {visibleCount} of {tasks.length} tasks
       </p>
