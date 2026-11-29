@@ -352,8 +352,16 @@ func handleNext(dp *DataProvider, cfg Config) http.HandlerFunc {
 
 		filters := r.URL.Query()["filter"]
 
+		// With a prefix, rank the whole source so non-matching tasks cannot
+		// consume the limit; the cut and the limit are applied afterwards.
+		prefix := r.URL.Query().Get("prefix")
+		recLimit := limit
+		if prefix != "" {
+			recLimit = max(len(tasks), 1)
+		}
+
 		recs, err := next.Recommend(tasks, next.Options{
-			Limit:             limit,
+			Limit:             recLimit,
 			Filters:           filters,
 			ArchivedTasks:     archivedTasks,
 			PhaseOrder:        phaseIDs(phases),
@@ -365,6 +373,20 @@ func handleNext(dp *DataProvider, cfg Config) http.HandlerFunc {
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
+		}
+
+		if prefix != "" {
+			kept := []next.Recommendation{}
+			for _, rec := range recs {
+				if len(kept) == limit {
+					break
+				}
+				if matchesTaskPrefix(rec.ID, prefix) {
+					rec.Rank = len(kept) + 1
+					kept = append(kept, rec)
+				}
+			}
+			recs = kept
 		}
 
 		writeJSON(w, recs)
@@ -400,6 +422,17 @@ func handleTracks(dp *DataProvider, efforts effort.Scale) http.HandlerFunc {
 			return
 		}
 
+		if prefix := r.URL.Query().Get("prefix"); prefix != "" {
+			kept := []tracks.Track{}
+			for _, track := range result.Tracks {
+				if track.Tasks = matchingTrackTasks(track.Tasks, prefix); len(track.Tasks) > 0 {
+					kept = append(kept, track)
+				}
+			}
+			result.Tracks = kept
+			result.Flexible = matchingTrackTasks(result.Flexible, prefix)
+		}
+
 		if v := r.URL.Query().Get("limit"); v != "" {
 			if n, parseErr := strconv.Atoi(v); parseErr == nil && n > 0 && n < len(result.Tracks) {
 				result.Tracks = result.Tracks[:n]
@@ -408,6 +441,16 @@ func handleTracks(dp *DataProvider, efforts effort.Scale) http.HandlerFunc {
 
 		writeJSON(w, result)
 	}
+}
+
+func matchingTrackTasks(tasks []tracks.TrackTask, prefix string) []tracks.TrackTask {
+	kept := []tracks.TrackTask{}
+	for _, t := range tasks {
+		if matchesTaskPrefix(t.ID, prefix) {
+			kept = append(kept, t)
+		}
+	}
+	return kept
 }
 
 func handleValidate(dp *DataProvider, efforts effort.Scale) http.HandlerFunc {

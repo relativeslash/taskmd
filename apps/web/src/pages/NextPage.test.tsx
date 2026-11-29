@@ -24,12 +24,13 @@ const mockRecommendations: Recommendation[] = [
 let mockNextData: Recommendation[] | undefined = mockRecommendations;
 let mockNextError: Error | undefined;
 let mockNextLoading = false;
-let lastNextArgs: { limit: number; group?: string } = { limit: 5 };
+let lastNextArgs: { limit: number; group?: string; prefix?: string | null } = { limit: 5 };
+let mockPrefix: string | null = null;
 
 const mockMutate = vi.fn();
 vi.mock("../hooks/use-next.ts", () => ({
-  useNext: (limit: number, group?: string) => {
-    lastNextArgs = { limit, group };
+  useNext: (limit: number, group?: string, _phase?: string | null, _project?: string | null, prefix?: string | null) => {
+    lastNextArgs = { limit, group, prefix };
     return {
       data: mockNextData,
       error: mockNextError,
@@ -42,6 +43,10 @@ vi.mock("../hooks/use-next.ts", () => ({
 
 vi.mock("../hooks/use-project.ts", () => ({
   useProject: () => ({ project: null }),
+}));
+
+vi.mock("../hooks/use-task-prefix.tsx", () => ({
+  useTaskPrefix: () => ({ prefix: mockPrefix, setPrefix: vi.fn() }),
 }));
 
 vi.mock("../hooks/use-tasks.ts", () => ({
@@ -64,6 +69,7 @@ describe("NextPage URL sync", () => {
     mockNextData = mockRecommendations;
     mockNextError = undefined;
     mockNextLoading = false;
+    mockPrefix = null;
   });
 
   it("reads limit from URL query string", () => {
@@ -90,6 +96,17 @@ describe("NextPage URL sync", () => {
     renderPage(["/?limit=3&group=web"]);
     expect(lastNextArgs.limit).toBe(3);
     expect(lastNextArgs.group).toBe("web");
+  });
+
+  it("passes the selected task ID prefix to useNext", () => {
+    mockPrefix = "TMD-";
+    renderPage(["/?limit=1"]);
+    expect(lastNextArgs).toEqual({ limit: 1, group: undefined, prefix: "TMD-" });
+  });
+
+  it("passes null prefix for All prefixes", () => {
+    renderPage(["/"]);
+    expect(lastNextArgs.prefix).toBeNull();
   });
 
   it("renders the folder filter input", () => {

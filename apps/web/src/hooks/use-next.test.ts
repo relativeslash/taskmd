@@ -34,4 +34,14 @@ describe("useNext", () => {
     renderHook(() => useNext(5, undefined, null, "proj"));
     expect(mockUseSWR).toHaveBeenCalledWith("/api/next?limit=5&project=proj", expect.any(Function));
   });
+
+  it("includes prefix param in the query and cache key", () => {
+    renderHook(() => useNext(1, undefined, null, null, "TMD-"));
+    expect(mockUseSWR).toHaveBeenCalledWith("/api/next?limit=1&prefix=TMD-", expect.any(Function));
+  });
+
+  it("omits prefix param for All prefixes", () => {
+    renderHook(() => useNext(2, undefined, null, null, null));
+    expect(mockUseSWR).toHaveBeenLastCalledWith("/api/next?limit=2", expect.any(Function));
+  });
 });
