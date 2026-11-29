@@ -17,6 +17,7 @@ import type { Viewport } from "@xyflow/react";
 // Persist graph state across navigations (module-level, survives unmount)
 const savedState = {
   statuses: new Set<string>(),
+  collapsed: new Set<string>() as ReadonlySet<string>,
   viewport: undefined as Viewport | undefined,
 };
 
@@ -25,6 +26,7 @@ export function GraphPage() {
   const { project } = useProject();
   const { data, error, isLoading, mutate } = useGraph(phase, project);
   const [selectedStatuses, setSelectedStatuses] = useState<Set<string>>(savedState.statuses);
+  const [collapsed, setCollapsed] = useState(savedState.collapsed);
   const [searchQuery, setSearchQuery] = useState("");
 
   const matchedNodeIds = useMemo(
@@ -37,7 +39,7 @@ export function GraphPage() {
     [data, selectedStatuses],
   );
 
-  const { nodes, edges } = useGraphLayout(filteredData);
+  const { nodes, edges } = useGraphLayout(filteredData, collapsed);
 
   const toggleStatus = useCallback((status: string) => {
     setSelectedStatuses((prev) => {
@@ -48,6 +50,15 @@ export function GraphPage() {
         next.add(status);
       }
       savedState.statuses = next;
+      return next;
+    });
+  }, []);
+
+  const toggleFold = useCallback((taskId: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(taskId)) next.add(taskId);
+      savedState.collapsed = next;
       return next;
     });
   }, []);
@@ -101,6 +112,7 @@ export function GraphPage() {
             edges={edges}
             defaultViewport={savedState.viewport}
             onViewportChange={onViewportChange}
+            onToggleFold={toggleFold}
             matchedNodeIds={matchedNodeIds}
             searchActive={searchQuery !== ""}
           />

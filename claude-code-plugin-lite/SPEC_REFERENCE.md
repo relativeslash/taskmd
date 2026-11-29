@@ -20,7 +20,7 @@ Task files use YAML frontmatter delimited by `---` lines at the top of the file.
 | `status` | string | `pending`, `in-progress`, `completed`, `in-review`, `blocked`, `cancelled` | Current task state (default: `pending`) |
 | `priority` | string | `low`, `medium`, `high`, `critical` | Task priority level |
 | `effort` | string | `small`, `medium`, `large` | Estimated effort size |
-| `type` | string | `feature`, `bug`, `improvement`, `chore`, `docs` | Category of work |
+| `type` | string | `epic`, `feature`, `bug`, `improvement`, `chore`, `docs` | Category of work |
 | `dependencies` | array of strings | Task ID strings | Tasks that must be completed first |
 | `tags` | array of strings | Lowercase, hyphen-separated | Freeform labels |
 | `group` | string | Any string | Logical grouping (derived from directory if omitted) |

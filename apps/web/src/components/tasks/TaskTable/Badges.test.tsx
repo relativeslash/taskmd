@@ -33,6 +33,10 @@ describe("TypeBadge", () => {
     expect(screen.getByText(type)).toBeInTheDocument();
   });
 
+  it("has a color style for epic", () => {
+    expect(Object.keys(TYPE_COLORS)).toContain("epic");
+  });
+
   it("still renders the label for an unknown type", () => {
     render(<TypeBadge type="unknown" />);
     expect(screen.getByText("unknown")).toBeInTheDocument();

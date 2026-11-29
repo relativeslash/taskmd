@@ -20,7 +20,7 @@ export function GraphLegend() {
   return (
     <div className="absolute bottom-3 left-3 z-10">
       {open ? (
-        <div className="bg-white/95 backdrop-blur-sm border border-gray-200 rounded-lg shadow-sm p-3 text-xs space-y-3 w-44 dark:bg-gray-800/95 dark:border-gray-700">
+        <div className="bg-white/95 backdrop-blur-sm border border-gray-200 rounded-lg shadow-sm p-3 text-xs space-y-3 w-52 dark:bg-gray-800/95 dark:border-gray-700">
           <div className="flex items-center justify-between">
             <span className="font-medium text-gray-700 dark:text-gray-200">Legend</span>
             <button
@@ -57,11 +57,18 @@ export function GraphLegend() {
           <div className="space-y-1.5">
             <span className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">Edges</span>
             <div className="flex items-center gap-2">
-              <svg width="16" height="12" viewBox="0 0 16 12" className="text-gray-400">
+              <svg width="16" height="12" viewBox="0 0 16 12" className="text-gray-400 shrink-0">
+                <line x1="0" y1="6" x2="10" y2="6" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 2" />
+                <polygon points="10,3 16,6 10,9" fill="currentColor" />
+              </svg>
+              <span className="text-gray-600 dark:text-gray-300">Contains (dashed, parent → child)</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <svg width="16" height="12" viewBox="0 0 16 12" className="text-gray-400 shrink-0">
                 <line x1="0" y1="6" x2="10" y2="6" stroke="currentColor" strokeWidth="1.5" />
                 <polygon points="10,3 16,6 10,9" fill="currentColor" />
               </svg>
-              <span className="text-gray-600 dark:text-gray-300">Depends on</span>
+              <span className="text-gray-600 dark:text-gray-300">Needed first (solid, prerequisite → dependent)</span>
             </div>
           </div>
         </div>

@@ -98,7 +98,7 @@ func writeMarkdownPriorityBreakdown(m *metrics.Metrics, w io.Writer, r *lipgloss
 
 func writeMarkdownTypeBreakdown(m *metrics.Metrics, w io.Writer, r *lipgloss.Renderer) {
 	typeOrder := []model.TaskType{
-		model.TypeFeature, model.TypeBug, model.TypeImprovement,
+		model.TypeEpic, model.TypeFeature, model.TypeBug, model.TypeImprovement,
 		model.TypeChore, model.TypeDocs,
 	}
 

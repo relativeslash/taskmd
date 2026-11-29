@@ -6,7 +6,7 @@ export const PRIORITIES = ["critical", "high", "medium", "low"];
  * `effort-colors.ts` for how custom vocabularies are colored.
  */
 export const DEFAULT_EFFORTS = ["small", "medium", "large"];
-export const TYPES = ["feature", "bug", "improvement", "chore", "docs"];
+export const TYPES = ["epic", "feature", "bug", "improvement", "chore", "docs"];
 
 export const STATUS_COLORS: Record<string, string> = {
   pending: "bg-yellow-100 text-yellow-800 font-medium ring-1 ring-yellow-300 dark:bg-yellow-900/30 dark:text-yellow-300 dark:ring-yellow-700",
@@ -31,6 +31,7 @@ export const EFFORT_COLORS: Record<string, string> = {
 };
 
 export const TYPE_COLORS: Record<string, string> = {
+  epic: "bg-fuchsia-100 text-fuchsia-700 font-medium ring-1 ring-fuchsia-300 dark:bg-fuchsia-900/30 dark:text-fuchsia-400 dark:ring-fuchsia-700",
   feature: "bg-violet-100 text-violet-700 font-medium ring-1 ring-violet-300 dark:bg-violet-900/30 dark:text-violet-400 dark:ring-violet-700",
   bug: "bg-red-100 text-red-700 font-medium ring-1 ring-red-300 dark:bg-red-900/30 dark:text-red-400 dark:ring-red-700",
   improvement: "bg-cyan-100 text-cyan-700 font-medium ring-1 ring-cyan-300 dark:bg-cyan-900/30 dark:text-cyan-400 dark:ring-cyan-700",

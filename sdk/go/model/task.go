@@ -98,6 +98,7 @@ const (
 type TaskType string
 
 const (
+	TypeEpic        TaskType = "epic"
 	TypeFeature     TaskType = "feature"
 	TypeBug         TaskType = "bug"
 	TypeImprovement TaskType = "improvement"

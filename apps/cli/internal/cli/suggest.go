@@ -20,7 +20,7 @@ func effortValues() []string {
 }
 
 // validTypeValues lists all valid task type values.
-var validTypeValues = []string{"feature", "bug", "improvement", "chore", "docs"}
+var validTypeValues = []string{"epic", "feature", "bug", "improvement", "chore", "docs"}
 
 // validSortFields lists all valid sort field values for the list command.
 var validSortFields = []string{"id", "title", "status", "priority", "effort", "created", "created_at"}

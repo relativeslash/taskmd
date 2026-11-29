@@ -1,8 +1,13 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TaskEditForm } from "./TaskEditForm.tsx";
 import type { Task } from "../../api/types.ts";
+
+let allTasks: Task[] = [];
+vi.mock("../../hooks/use-tasks.ts", () => ({
+  useTasks: () => ({ data: allTasks }),
+}));
 
 function makeTask(overrides: Partial<Task> = {}): Task {
   return {
@@ -26,6 +31,10 @@ function makeTask(overrides: Partial<Task> = {}): Task {
 }
 
 describe("TaskEditForm", () => {
+  beforeEach(() => {
+    allTasks = [];
+  });
+
   it("renders initial form state matching task props", () => {
     const task = makeTask();
     render(
@@ -151,5 +160,66 @@ describe("TaskEditForm", () => {
       <TaskEditForm task={makeTask({ body: "" })} onSave={vi.fn()} onCancel={vi.fn()} error={null} />,
     );
     expect(screen.getByLabelText("Body (Markdown)")).toHaveValue("");
+  });
+
+  describe("parent advisory", () => {
+    it("advises, naming the parent and its type, for a parent that is not an epic or feature", () => {
+      allTasks = [makeTask({ id: "010", type: "bug", parent: "" })];
+      render(
+        <TaskEditForm task={makeTask({ parent: "010" })} onSave={vi.fn()} onCancel={vi.fn()} error={null} />,
+      );
+
+      const advisory = screen.getByRole("note");
+      expect(advisory).toHaveTextContent("010");
+      expect(advisory).toHaveTextContent("bug");
+    });
+
+    it.each(["epic", "feature"])("gives no advisory for a %s parent", (type) => {
+      allTasks = [makeTask({ id: "010", type, parent: "" })];
+      render(
+        <TaskEditForm task={makeTask({ parent: "010" })} onSave={vi.fn()} onCancel={vi.fn()} error={null} />,
+      );
+
+      expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    });
+
+    it("gives no advisory for an unknown parent, which keeps its own diagnostic", () => {
+      render(
+        <TaskEditForm task={makeTask({ parent: "999" })} onSave={vi.fn()} onCancel={vi.fn()} error={null} />,
+      );
+
+      expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    });
+
+    it("follows the parent field as it is edited", async () => {
+      allTasks = [
+        makeTask({ id: "010", type: "feature", parent: "" }),
+        makeTask({ id: "020", type: "bug", parent: "" }),
+      ];
+      render(
+        <TaskEditForm task={makeTask({ parent: "010" })} onSave={vi.fn()} onCancel={vi.fn()} error={null} />,
+      );
+      expect(screen.queryByRole("note")).not.toBeInTheDocument();
+
+      const parentInput = screen.getByLabelText("Parent");
+      await userEvent.clear(parentInput);
+      await userEvent.type(parentInput, "020");
+
+      expect(screen.getByRole("note")).toHaveTextContent("bug");
+    });
+
+    it("does not block a save, and an unrelated edit keeps the parent and type", async () => {
+      allTasks = [makeTask({ id: "010", type: "bug", parent: "" })];
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      render(
+        <TaskEditForm task={makeTask({ parent: "010" })} onSave={onSave} onCancel={vi.fn()} error={null} />,
+      );
+
+      const body = screen.getByLabelText("Body (Markdown)");
+      await userEvent.type(body, " more");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(onSave).toHaveBeenCalledWith({ body: "Some body text more" });
+    });
   });
 });

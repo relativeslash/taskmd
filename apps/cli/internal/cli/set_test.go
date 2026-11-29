@@ -372,6 +372,21 @@ func TestSet_Type(t *testing.T) {
 	}
 }
 
+func TestSet_TypeEpic(t *testing.T) {
+	repo := newTaskRepo(t, setTestFiles())
+
+	output := setStdout(t, repo, "001", "--type", "epic")
+
+	if !strings.Contains(output, "type: (unset) -> epic") {
+		t.Errorf("Expected type change in output, got: %s", output)
+	}
+
+	content, _ := os.ReadFile(repo.Path("001-setup.md"))
+	if !strings.Contains(string(content), "type: epic") {
+		t.Errorf("Expected file to contain type: epic, got:\n%s", string(content))
+	}
+}
+
 func TestSet_InvalidType(t *testing.T) {
 	repo := newTaskRepo(t, setTestFiles())
 

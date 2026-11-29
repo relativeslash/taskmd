@@ -101,6 +101,8 @@ func getTypeColor(taskType string, r *lipgloss.Renderer) lipgloss.Style {
 	switch strings.ToLower(taskType) {
 	case "bug":
 		return r.NewStyle().Foreground(lipgloss.Color("1")) // Red
+	case "epic":
+		return r.NewStyle().Foreground(lipgloss.Color("5")) // Magenta
 	case "feature":
 		return r.NewStyle().Foreground(lipgloss.Color("2")) // Green
 	case "improvement":

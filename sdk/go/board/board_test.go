@@ -107,6 +107,24 @@ func TestGroupTasks_Type(t *testing.T) {
 	}
 }
 
+func TestGroupTasks_TypeEpicFirst(t *testing.T) {
+	tasks := []*model.Task{
+		{ID: "001", Title: "Feature", Type: model.TypeFeature},
+		{ID: "002", Title: "Epic", Type: model.TaskType("epic")},
+	}
+
+	result, err := GroupTasks(tasks, "type", effort.Default())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(result.Groups["epic"]) != 1 || len(result.Groups["feature"]) != 1 {
+		t.Fatalf("expected one epic and one feature, got %v", result.Groups)
+	}
+	if len(result.Keys) != 2 || result.Keys[0] != "epic" || result.Keys[1] != "feature" {
+		t.Errorf("expected keys [epic feature], got %v", result.Keys)
+	}
+}
+
 func TestToJSON_OmitsEmptySliceTags(t *testing.T) {
 	tasks := []*model.Task{
 		{

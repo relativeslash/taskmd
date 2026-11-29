@@ -68,7 +68,7 @@ tags: []
   it("provides type completions", () => {
     const result = getResult(doc, 6, 6);
     expect(result).toBeDefined();
-    expect(result!.values).toEqual(["feature", "bug", "improvement", "chore", "docs"]);
+    expect(result!.values).toEqual(["epic", "feature", "bug", "improvement", "chore", "docs"]);
   });
 
   it("no completions for non-enum field", () => {

@@ -30,7 +30,7 @@ Description and subtasks go here.
 | `status` | enum | Recommended | `pending`, `in-progress`, `completed`, `in-review`, `blocked`, `cancelled` |
 | `priority` | enum | No | `low`, `medium`, `high`, `critical` |
 | `effort` | enum | No | `small`, `medium`, `large` |
-| `type` | enum | No | `feature`, `bug`, `improvement`, `chore`, `docs` |
+| `type` | enum | No | `epic`, `feature`, `bug`, `improvement`, `chore`, `docs` |
 | `dependencies` | array | No | List of task ID strings (e.g., `["001", "015"]`) |
 | `tags` | array | No | Lowercase, hyphen-separated strings |
 | `group` | string | No | Logical grouping (derived from directory if omitted) |
@@ -101,6 +101,7 @@ suggested meanings; a project can define its own vocabulary (see [Effort](#effor
 
 | Type | Meaning |
 |------|---------|
+| `epic` | Large body of work that groups features and other work items |
 | `feature` | New functionality |
 | `bug` | Defect fix |
 | `improvement` | Enhancement to existing functionality |

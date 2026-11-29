@@ -84,6 +84,14 @@ describe("FieldGrid", () => {
     expect(select.options[0].textContent).toBe("-");
   });
 
+  it("offers epic as a type option without adding a literal task type", () => {
+    renderFieldGrid();
+    const options = optionValues(screen.getByLabelText("Type"));
+    expect(options).toContain("epic");
+    expect(options).toContain("feature");
+    expect(options).not.toContain("task");
+  });
+
   it("calls onStatusChange when status is changed", async () => {
     const { props } = renderFieldGrid();
     await userEvent.selectOptions(screen.getByLabelText("Status"), "completed");

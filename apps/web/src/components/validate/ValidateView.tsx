@@ -6,7 +6,9 @@ interface ValidateViewProps {
 }
 
 export function ValidateView({ result }: ValidateViewProps) {
-  const { issues, errors, warnings } = result;
+  const { errors, warnings } = result;
+  const advisories = result.issues.filter((i) => i.level === "advisory");
+  const issues = result.issues.filter((i) => i.level !== "advisory");
 
   const grouped = groupByFile(issues);
 
@@ -15,9 +17,12 @@ export function ValidateView({ result }: ValidateViewProps) {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <SummaryCard label="Errors" value={errors} color="red" />
         <SummaryCard label="Warnings" value={warnings} color="yellow" />
+        {advisories.length > 0 && (
+          <SummaryCard label="Advisories" value={advisories.length} color="blue" />
+        )}
       </div>
 
-      {issues.length === 0 ? (
+      {issues.length === 0 && advisories.length === 0 ? (
         <div className="bg-white rounded-lg border border-gray-200 p-8 text-center dark:bg-gray-800 dark:border-gray-700">
           <p className="text-sm text-green-600 dark:text-green-400 font-medium">
             All tasks are valid
@@ -42,6 +47,22 @@ export function ValidateView({ result }: ValidateViewProps) {
           ))}
         </div>
       )}
+
+      {advisories.length > 0 && (
+        <section
+          aria-labelledby="advisories-heading"
+          className="bg-white rounded-lg border border-gray-200 p-4 dark:bg-gray-800 dark:border-gray-700"
+        >
+          <h3 id="advisories-heading" className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3">
+            Advisories
+          </h3>
+          <div className="space-y-2">
+            {advisories.map((issue, i) => (
+              <IssueRow key={i} issue={issue} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -53,11 +74,13 @@ function SummaryCard({
 }: {
   label: string;
   value: number;
-  color: "red" | "yellow";
+  color: "red" | "yellow" | "blue";
 }) {
-  const textColor = color === "red"
-    ? "text-red-600 dark:text-red-400"
-    : "text-yellow-600 dark:text-yellow-400";
+  const textColor = {
+    red: "text-red-600 dark:text-red-400",
+    yellow: "text-yellow-600 dark:text-yellow-400",
+    blue: "text-blue-600 dark:text-blue-400",
+  }[color];
   return (
     <div className="bg-white rounded-lg border border-gray-200 p-4 dark:bg-gray-800 dark:border-gray-700">
       <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider">{label}</p>
@@ -68,7 +91,7 @@ function SummaryCard({
 
 function IssueRow({ issue }: { issue: ValidationIssue }) {
   const dotColor =
-    issue.level === "error" ? "bg-red-500" : "bg-yellow-400";
+    issue.level === "error" ? "bg-red-500" : issue.level === "advisory" ? "bg-blue-400" : "bg-yellow-400";
 
   return (
     <div className="flex items-start gap-2 text-sm">

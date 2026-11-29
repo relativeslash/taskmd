@@ -199,6 +199,7 @@ func priorityOrder() []string {
 
 func typeOrder() []string {
 	return []string{
+		string(model.TypeEpic),
 		string(model.TypeFeature),
 		string(model.TypeBug),
 		string(model.TypeImprovement),

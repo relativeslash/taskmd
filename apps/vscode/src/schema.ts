@@ -6,7 +6,7 @@ export const ENUM_FIELDS: Record<string, readonly string[]> = {
   status: ["pending", "in-progress", "completed", "in-review", "blocked", "cancelled"],
   priority: ["low", "medium", "high", "critical"],
   effort: ["small", "medium", "large"],
-  type: ["feature", "bug", "improvement", "chore", "docs"],
+  type: ["epic", "feature", "bug", "improvement", "chore", "docs"],
 };
 
 /** Fields that must be arrays of strings when present. */

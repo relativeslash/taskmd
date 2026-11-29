@@ -161,6 +161,22 @@ func TestValidate_InvalidType(t *testing.T) {
 			wantErrs:     0,
 		},
 		{
+			name: "epic type is valid",
+			tasks: []*model.Task{
+				{ID: "001", Title: "Test", Type: model.TaskType("epic")},
+			},
+			wantWarnings: 0,
+			wantErrs:     0,
+		},
+		{
+			name: "task is not a type",
+			tasks: []*model.Task{
+				{ID: "001", Title: "Test", Type: model.TaskType("task")},
+			},
+			wantWarnings: 1,
+			wantErrs:     0,
+		},
+		{
 			name: "empty type is allowed",
 			tasks: []*model.Task{
 				{ID: "001", Title: "Test"},
@@ -1666,5 +1682,92 @@ func TestValidateConfig_EffortIsAKnownKey(t *testing.T) {
 
 	if result.Warnings != 0 {
 		t.Errorf("Warnings = %d, want 0 (issues: %v)", result.Warnings, result.Issues)
+	}
+}
+
+// advisoriesFor returns the advisory-level issues reported against taskID.
+func advisoriesFor(result *ValidationResult, taskID string) []ValidationIssue {
+	var out []ValidationIssue
+	for _, issue := range result.Issues {
+		if issue.Level == "advisory" && issue.TaskID == taskID {
+			out = append(out, issue)
+		}
+	}
+	return out
+}
+
+func TestValidate_ParentAdvisory_EpicAndFeatureParentsGetNone(t *testing.T) {
+	tasks := []*model.Task{
+		{ID: "E", Title: "Epic", Type: model.TypeEpic},
+		{ID: "F", Title: "Feature", Type: model.TypeFeature, Parent: "E"},
+		{ID: "direct", Title: "Leaf under epic", Parent: "E"},
+		{ID: "leaf", Title: "Leaf under feature", Parent: "F"},
+	}
+
+	result := NewValidator(false).Validate(tasks)
+
+	for _, id := range []string{"F", "direct", "leaf"} {
+		if got := advisoriesFor(result, id); len(got) != 0 {
+			t.Errorf("task %s: expected no advisory, got %v", id, got)
+		}
+	}
+}
+
+func TestValidate_ParentAdvisory_ImportedBugParent(t *testing.T) {
+	// Extension 5 of the hierarchy spec: a completed bug under a feature has
+	// a completed child. Only the child is advised, and nothing fails.
+	tasks := []*model.Task{
+		{ID: "FX-05", Title: "Invoicing", Type: model.TypeFeature},
+		{ID: "FX-12", Title: "Fix tax rounding", Type: model.TypeBug, Status: model.StatusCompleted, Parent: "FX-05"},
+		{ID: "FX-13", Title: "Add rounding test", Status: model.StatusCompleted, Parent: "FX-12"},
+	}
+
+	result := NewValidator(false).Validate(tasks)
+
+	if !result.IsValid() || result.Errors != 0 || result.Warnings != 0 {
+		t.Errorf("advisory must not change a passing result: errors=%d warnings=%d", result.Errors, result.Warnings)
+	}
+	if result.Advisories != 1 {
+		t.Errorf("expected Advisories=1, got %d", result.Advisories)
+	}
+	got := advisoriesFor(result, "FX-13")
+	if len(got) != 1 {
+		t.Fatalf("expected one advisory on FX-13, got %v", got)
+	}
+	if !strings.Contains(got[0].Message, "FX-12") || !strings.Contains(got[0].Message, "bug") {
+		t.Errorf("advisory should name parent and type, got %q", got[0].Message)
+	}
+	if got := advisoriesFor(result, "FX-12"); len(got) != 0 {
+		t.Errorf("FX-12 has a feature parent and gets no advisory, got %v", got)
+	}
+}
+
+func TestValidate_ParentAdvisory_IsNotAWarning(t *testing.T) {
+	tasks := []*model.Task{
+		{ID: "B", Title: "Bug", Type: model.TypeBug},
+		{ID: "C", Title: "Child", Parent: "B"},
+	}
+
+	result := NewValidator(false).Validate(tasks)
+
+	if result.HasWarnings() {
+		t.Error("an advisory is not a warning")
+	}
+}
+
+func TestValidate_ParentAdvisory_KeepsExistingParentDiagnostics(t *testing.T) {
+	tasks := []*model.Task{
+		{ID: "A", Title: "A", Type: model.TypeBug, Parent: "B"},
+		{ID: "B", Title: "B", Type: model.TypeBug, Parent: "A"},
+		{ID: "C", Title: "C", Parent: "missing"},
+	}
+
+	result := NewValidator(false).Validate(tasks)
+
+	if result.Errors != 3 { // two cycle errors (A, B) and one missing parent
+		t.Errorf("expected 3 errors, got %d", result.Errors)
+	}
+	if got := advisoriesFor(result, "C"); len(got) != 0 {
+		t.Errorf("a missing parent keeps its error and gets no advisory, got %v", got)
 	}
 }

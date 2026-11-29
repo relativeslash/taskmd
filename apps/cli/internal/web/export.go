@@ -12,7 +12,6 @@ import (
 	"github.com/driangle/taskmd/apps/cli/internal/worktree"
 	"github.com/driangle/taskmd/sdk/go/board"
 	"github.com/driangle/taskmd/sdk/go/effort"
-	"github.com/driangle/taskmd/sdk/go/graph"
 	"github.com/driangle/taskmd/sdk/go/metrics"
 	"github.com/driangle/taskmd/sdk/go/model"
 	"github.com/driangle/taskmd/sdk/go/next"
@@ -229,7 +228,7 @@ func generateBoardFiles(boardDir string, tasks []*model.Task, efforts effort.Sca
 
 func generateAnalyticsFiles(cfg ExportConfig, apiDir string, tasks []*model.Task, archivedTasks []*model.Task) error {
 	efforts := cfg.Efforts
-	if err := writeJSONFile(apiDir, "graph.json", graph.NewGraph(tasks).ToJSON()); err != nil {
+	if err := writeJSONFile(apiDir, "graph.json", graphJSON(tasks)); err != nil {
 		return err
 	}
 

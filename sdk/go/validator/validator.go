@@ -14,6 +14,10 @@ type ValidationLevel string
 const (
 	LevelError   ValidationLevel = "error"
 	LevelWarning ValidationLevel = "warning"
+	// LevelAdvisory guides authors without failing validation. It is counted
+	// apart from errors and warnings, so it never changes a passing result or
+	// the strict-mode exit code.
+	LevelAdvisory ValidationLevel = "advisory"
 )
 
 // ValidationIssue represents a single validation problem
@@ -26,10 +30,11 @@ type ValidationIssue struct {
 
 // ValidationResult contains all validation issues found
 type ValidationResult struct {
-	Issues    []ValidationIssue `json:"issues"`
-	Errors    int               `json:"errors"`
-	Warnings  int               `json:"warnings"`
-	TaskCount int               `json:"task_count"`
+	Issues     []ValidationIssue `json:"issues"`
+	Errors     int               `json:"errors"`
+	Warnings   int               `json:"warnings"`
+	Advisories int               `json:"advisories"`
+	TaskCount  int               `json:"task_count"`
 }
 
 // IsValid returns true if there are no errors
@@ -55,6 +60,8 @@ func (vr *ValidationResult) AddIssue(level ValidationLevel, taskID, filePath, me
 		vr.Errors++
 	} else if level == LevelWarning {
 		vr.Warnings++
+	} else if level == LevelAdvisory {
+		vr.Advisories++
 	}
 }
 
@@ -145,6 +152,7 @@ func (v *Validator) Validate(tasks []*model.Task) *ValidationResult {
 	v.checkMissingParent(tasks, taskMap, result)
 	v.checkParentSelfReference(tasks, result)
 	v.checkParentCycles(tasks, taskMap, result)
+	v.checkParentType(tasks, taskMap, result)
 
 	// Strict mode additional checks
 	if v.strict {
@@ -187,6 +195,7 @@ func (v *Validator) checkInvalidFieldValues(tasks []*model.Task, result *Validat
 	}
 
 	validTypes := map[model.TaskType]bool{
+		model.TypeEpic:        true,
 		model.TypeFeature:     true,
 		model.TypeBug:         true,
 		model.TypeImprovement: true,
@@ -214,7 +223,7 @@ func (v *Validator) checkInvalidFieldValues(tasks []*model.Task, result *Validat
 
 		if !validTypes[task.Type] {
 			result.AddIssue(LevelWarning, task.ID, task.FilePath,
-				fmt.Sprintf("invalid type: '%s' (valid values: feature, bug, improvement, chore, docs)", task.Type))
+				fmt.Sprintf("invalid type: '%s' (valid values: epic, feature, bug, improvement, chore, docs)", task.Type))
 		}
 	}
 }
@@ -364,6 +373,28 @@ func (v *Validator) checkParentCycles(tasks []*model.Task, taskMap map[string]*m
 			}
 			current = parent.Parent
 		}
+	}
+}
+
+// checkParentType advises, never fails, when a task's parent is not an epic or
+// a feature. The recorded parent is kept as is: historical records, including
+// completed bugs with children, stay valid. Missing and self parents keep their
+// own diagnostics.
+func (v *Validator) checkParentType(tasks []*model.Task, taskMap map[string]*model.Task, result *ValidationResult) {
+	for _, task := range tasks {
+		parent, exists := taskMap[task.Parent]
+		if task.Parent == "" || task.Parent == task.ID || !exists {
+			continue
+		}
+		if parent.Type == model.TypeEpic || parent.Type == model.TypeFeature {
+			continue
+		}
+		kind := "no type"
+		if parent.Type != "" {
+			kind = "type '" + string(parent.Type) + "'"
+		}
+		result.AddIssue(LevelAdvisory, task.ID, task.FilePath,
+			fmt.Sprintf("parent '%s' has %s; epic or feature parents are preferred (the parent is kept as is)", parent.ID, kind))
 	}
 }
 

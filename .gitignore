@@ -47,4 +47,5 @@ apps/docs/.vitepress/dist/
 # misc
 settings.local.json
 .claude/worktrees
+.worktrees/
 apps/web/tsconfig.app.tsbuildinfo

@@ -628,7 +628,7 @@ taskmd set 042 --title "A better name"
 | `--remove-pr` | | Remove a PR URL (repeatable) |
 | `--add-touches` | | Add a scope identifier to touches (repeatable) |
 | `--remove-touches` | | Remove a scope identifier from touches (repeatable) |
-| `--type` | | Work type (`feature`, `bug`, `improvement`, `chore`, `docs`) |
+| `--type` | | Work type (`epic`, `feature`, `bug`, `improvement`, `chore`, `docs`) |
 | `--depends-on` | | Set dependencies (comma-separated IDs, e.g. `010,015`) |
 | `--verify` | `false` | Run verification checks before completing a task |
 
