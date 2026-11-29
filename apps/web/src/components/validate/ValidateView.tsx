@@ -3,9 +3,11 @@ import type { ValidationResult, ValidationIssue } from "../../api/types.ts";
 
 interface ValidateViewProps {
   result: ValidationResult;
+  /** Label findings with no task id; set while a task ID prefix narrows the list. */
+  sourceWideLabel?: boolean;
 }
 
-export function ValidateView({ result }: ValidateViewProps) {
+export function ValidateView({ result, sourceWideLabel }: ValidateViewProps) {
   const { errors, warnings } = result;
   const advisories = result.issues.filter((i) => i.level === "advisory");
   const issues = result.issues.filter((i) => i.level !== "advisory");
@@ -40,7 +42,7 @@ export function ValidateView({ result }: ValidateViewProps) {
               </h3>
               <div className="space-y-2">
                 {fileIssues.map((issue, i) => (
-                  <IssueRow key={i} issue={issue} />
+                  <IssueRow key={i} issue={issue} sourceWide={sourceWideLabel} />
                 ))}
               </div>
             </div>
@@ -58,7 +60,7 @@ export function ValidateView({ result }: ValidateViewProps) {
           </h3>
           <div className="space-y-2">
             {advisories.map((issue, i) => (
-              <IssueRow key={i} issue={issue} />
+              <IssueRow key={i} issue={issue} sourceWide={sourceWideLabel} />
             ))}
           </div>
         </section>
@@ -89,7 +91,7 @@ function SummaryCard({
   );
 }
 
-function IssueRow({ issue }: { issue: ValidationIssue }) {
+function IssueRow({ issue, sourceWide }: { issue: ValidationIssue; sourceWide?: boolean }) {
   const dotColor =
     issue.level === "error" ? "bg-red-500" : issue.level === "advisory" ? "bg-blue-400" : "bg-yellow-400";
 
@@ -107,6 +109,11 @@ function IssueRow({ issue }: { issue: ValidationIssue }) {
         >
           {issue.task_id}
         </Link>
+      )}
+      {sourceWide && !issue.task_id && (
+        <span className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400 flex-shrink-0">
+          Source-wide
+        </span>
       )}
       <span className="text-gray-700 dark:text-gray-300">{issue.message}</span>
     </div>
