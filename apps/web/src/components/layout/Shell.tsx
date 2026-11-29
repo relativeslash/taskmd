@@ -4,10 +4,12 @@ import { Link, useLocation } from "react-router-dom";
 import { useConfig } from "../../hooks/use-config.ts";
 import { useProject } from "../../hooks/use-project.ts";
 import { useTheme } from "../../hooks/use-theme.ts";
+import { TaskPrefixProvider } from "../../hooks/use-task-prefix.tsx";
 import { SearchDialog } from "../search/SearchDialog.tsx";
 import { DesktopNav, HeaderActions, MobileMenu } from "./NavTabs.tsx";
 import { PhaseSelector } from "./PhaseSelector.tsx";
 import { ProjectSelector } from "./ProjectSelector.tsx";
+import { TaskPrefixSelector } from "./TaskPrefixSelector.tsx";
 import { HeaderStatus } from "./HeaderStatus.tsx";
 
 interface ShellProps {
@@ -134,6 +136,7 @@ export function Shell({ children }: ShellProps) {
   const closeSearch = useCallback(() => setSearchOpen(false), []);
 
   return (
+    <TaskPrefixProvider>
     <div className={`overflow-x-hidden bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100 ${isGraphPage ? "h-screen flex flex-col overflow-hidden" : "min-h-screen"}`}>
       <a
         href="#main-content"
@@ -155,6 +158,7 @@ export function Shell({ children }: ShellProps) {
               <HeaderStatus version={version} readonly={readonly} worktree={worktree} />
               <ProjectSelector />
               <PhaseSelector />
+              <TaskPrefixSelector />
             </div>
             <div className="flex items-center gap-1">
               <HeaderActions onSearchOpen={() => setSearchOpen(true)} />
@@ -215,5 +219,6 @@ export function Shell({ children }: ShellProps) {
       >{children}</main>
       <SearchDialog open={searchOpen} onClose={closeSearch} />
     </div>
+    </TaskPrefixProvider>
   );
 }
