@@ -47,6 +47,11 @@ vi.mock("../hooks/use-project.ts", () => ({
   useProject: () => ({ project: null }),
 }));
 
+vi.mock("../hooks/use-task-prefix.tsx", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../hooks/use-task-prefix.tsx")>()),
+  useTaskPrefix: () => ({ prefix: null, setPrefix: vi.fn() }),
+}));
+
 vi.mock("../hooks/use-config.ts", () => ({
   useConfig: () => ({ readonly: mockReadonly, phases: mockPhases, efforts: ["small", "medium", "large"] }),
 }));

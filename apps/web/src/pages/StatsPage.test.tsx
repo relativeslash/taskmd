@@ -25,9 +25,18 @@ vi.mock("../hooks/use-config.ts", () => ({
 }));
 
 vi.mock("../components/stats/StatsView.tsx", () => ({
-  StatsView: ({ stats }: { stats: { total_tasks: number } }) => (
-    <div data-testid="stats-view">Stats: {stats.total_tasks} tasks</div>
+  StatsView: ({ stats, phaseProgress }: { stats: { total_tasks: number }; phaseProgress?: unknown }) => (
+    <div data-testid="stats-view">
+      Stats: {stats.total_tasks} tasks
+      <span data-testid="phase-progress">{JSON.stringify(phaseProgress)}</span>
+    </div>
   ),
+}));
+
+let mockPrefix: string | null = null;
+vi.mock("../hooks/use-task-prefix.tsx", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../hooks/use-task-prefix.tsx")>()),
+  useTaskPrefix: () => ({ prefix: mockPrefix, setPrefix: vi.fn() }),
 }));
 
 import { useStats } from "../hooks/use-stats.ts";
@@ -41,6 +50,7 @@ const mockUseConfig = vi.mocked(useConfig);
 
 describe("StatsPage", () => {
   beforeEach(() => {
+    mockPrefix = null;
     mockUseTasks.mockReturnValue({ data: undefined } as ReturnType<typeof useTasks>);
     mockUseConfig.mockReturnValue({ phases: [], readonly: false, version: "1.0.0", efforts: DEFAULT_EFFORTS } as ReturnType<typeof useConfig>);
   });
@@ -146,5 +156,66 @@ describe("StatsPage", () => {
     });
     render(<StatsPage />);
     expect(screen.getByTestId("stats-view")).toBeInTheDocument();
+  });
+
+  describe("task ID prefix", () => {
+    const loaded = (total: number) => ({
+      data: createStats({ total_tasks: total }),
+      error: undefined,
+      isLoading: false,
+      mutate: vi.fn(),
+      isValidating: false,
+    });
+
+    beforeEach(() => {
+      mockUseStats.mockReset();
+      mockUseConfig.mockReturnValue({
+        phases: [{ id: "mvp", name: "MVP", description: "" }, { id: "v2", name: "V2", description: "" }],
+        readonly: false,
+        version: "1.0.0",
+        efforts: DEFAULT_EFFORTS,
+      } as ReturnType<typeof useConfig>);
+      mockUseTasks.mockReturnValue({
+        data: [
+          createTask({ id: "TMD-001", phase: "mvp", status: "completed" }),
+          createTask({ id: "CON-001", phase: "mvp", status: "completed" }),
+          createTask({ id: "CON-002", phase: "mvp", status: "pending" }),
+        ],
+      } as ReturnType<typeof useTasks>);
+    });
+
+    it("passes the prefix to the stats request after phase and project", () => {
+      mockUseStats.mockReturnValue(loaded(1));
+      mockPrefix = "TMD-";
+      render(<StatsPage />);
+      expect(mockUseStats).toHaveBeenCalledWith(null, null, "TMD-");
+    });
+
+    it("counts only matching tasks in phase progress, with zero for an empty phase", () => {
+      mockUseStats.mockReturnValue(loaded(1));
+      mockPrefix = "TMD-";
+      render(<StatsPage />);
+      expect(JSON.parse(screen.getByTestId("phase-progress").textContent!)).toEqual([
+        { id: "mvp", name: "MVP", total: 1, completed: 1 },
+        { id: "v2", name: "V2", total: 0, completed: 0 },
+      ]);
+    });
+
+    it("restores unfiltered totals and phase progress under All prefixes", () => {
+      mockUseStats.mockReturnValue(loaded(3));
+      render(<StatsPage />);
+      expect(mockUseStats).toHaveBeenCalledWith(null, null, null);
+      expect(screen.getByText(/Stats: 3 tasks/)).toBeInTheDocument();
+      expect(JSON.parse(screen.getByTestId("phase-progress").textContent!)[0]).toEqual({
+        id: "mvp", name: "MVP", total: 3, completed: 2,
+      });
+    });
+
+    it("shows the empty state when no task matches", () => {
+      mockUseStats.mockReturnValue(loaded(0));
+      mockPrefix = "ZZZ-";
+      render(<StatsPage />);
+      expect(screen.getByText(/No tasks found/)).toBeInTheDocument();
+    });
   });
 });

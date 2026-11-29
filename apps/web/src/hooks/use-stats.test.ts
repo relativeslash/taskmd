@@ -24,4 +24,14 @@ describe("useStats", () => {
     renderHook(() => useStats(null, "proj"));
     expect(mockUseSWR).toHaveBeenCalledWith("/api/stats?project=proj", expect.any(Function));
   });
+
+  it("sends prefix separately from phase and project", () => {
+    renderHook(() => useStats("mvp", "proj", "TMD-"));
+    expect(mockUseSWR).toHaveBeenCalledWith("/api/stats?phase=mvp&project=proj&prefix=TMD-", expect.any(Function));
+  });
+
+  it("omits prefix when null", () => {
+    renderHook(() => useStats(null, null, null));
+    expect(mockUseSWR).toHaveBeenCalledWith("/api/stats", expect.any(Function));
+  });
 });
