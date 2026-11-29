@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useFeed } from "../hooks/use-feed.ts";
 import { useProject } from "../hooks/use-project.ts";
+import { useTaskPrefix } from "../hooks/use-task-prefix.tsx";
 import { FeedView } from "../components/feed/FeedView.tsx";
 import { LoadingState } from "../components/shared/LoadingState.tsx";
 import { ErrorState } from "../components/shared/ErrorState.tsx";
@@ -15,6 +16,7 @@ const sinceOptions = [
 
 export function FeedPage() {
   const { project } = useProject();
+  const { prefix } = useTaskPrefix();
   const [source, setSource] = useState("all");
   const [since, setSince] = useState("7d");
   const [scope, setScope] = useState("");
@@ -25,6 +27,7 @@ export function FeedPage() {
     scope: scope || undefined,
     limit: 50,
     project,
+    prefix,
   });
 
   return (

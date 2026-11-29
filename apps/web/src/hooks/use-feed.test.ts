@@ -52,4 +52,14 @@ describe("useFeed", () => {
       expect.any(Function),
     );
   });
+
+  it("sends prefix separately from project", () => {
+    renderHook(() => useFeed({ project: "proj", prefix: "TMD-" }));
+    expect(mockUseSWR).toHaveBeenCalledWith("/api/feed?project=proj&prefix=TMD-", expect.any(Function));
+  });
+
+  it("omits prefix when null", () => {
+    renderHook(() => useFeed({ prefix: null }));
+    expect(mockUseSWR).toHaveBeenCalledWith("/api/feed", expect.any(Function));
+  });
 });

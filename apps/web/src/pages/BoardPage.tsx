@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useBoard } from "../hooks/use-board.ts";
 import { usePhase } from "../hooks/use-phase.tsx";
 import { useProject } from "../hooks/use-project.ts";
+import { matchesTaskPrefix, useTaskPrefix } from "../hooks/use-task-prefix.tsx";
 import { useConfig } from "../hooks/use-config.ts";
 import { updateTask } from "../api/client.ts";
 import { BoardView } from "../components/board/BoardView.tsx";
@@ -25,6 +26,7 @@ export function BoardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { phase } = usePhase();
   const { project } = useProject();
+  const { prefix } = useTaskPrefix();
   const { readonly, phases, efforts } = useConfig(project);
   const groupByOptions = useMemo(
     () => phases.length > 0 ? [...baseGroupByOptions, "phase"] : baseGroupByOptions,
@@ -32,7 +34,7 @@ export function BoardPage() {
   );
   const rawGroupBy = searchParams.get("groupBy") ?? "status";
   const groupBy = groupByOptions.includes(rawGroupBy) ? rawGroupBy : "status";
-  const { data, error, isLoading, mutate } = useBoard(groupBy, phase, project);
+  const { data, error, isLoading, mutate } = useBoard(groupBy, phase, project, prefix);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
 
@@ -65,6 +67,8 @@ export function BoardPage() {
     if (!data) return undefined;
     return data.map((group) => {
       const filtered = group.tasks.filter((task) => {
+        // The server already scopes by prefix; this also covers exports, which ignore the query.
+        if (!matchesTaskPrefix(task.id, prefix)) return false;
         if (groupBy !== "status" && !selectedStatuses.has(task.status)) return false;
         if (groupBy !== "priority" && task.priority && !selectedPriorities.has(task.priority)) return false;
         if (groupBy !== "effort" && task.effort && !selectedEfforts.has(task.effort)) return false;
@@ -77,7 +81,7 @@ export function BoardPage() {
       });
       return { ...group, tasks: filtered, count: filtered.length };
     });
-  }, [data, groupBy, selectedStatuses, selectedPriorities, selectedEfforts, selectedTypes, selectedTags]);
+  }, [data, groupBy, selectedStatuses, selectedPriorities, selectedEfforts, selectedTypes, selectedTags, prefix]);
 
   function handleGroupByChange(value: string) {
     setSearchParams(value === "status" ? {} : { groupBy: value }, {

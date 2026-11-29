@@ -15,6 +15,7 @@ import (
 	"github.com/driangle/taskmd/apps/cli/internal/worktree"
 	"github.com/driangle/taskmd/sdk/go/board"
 	"github.com/driangle/taskmd/sdk/go/effort"
+	"github.com/driangle/taskmd/sdk/go/feed"
 	"github.com/driangle/taskmd/sdk/go/metrics"
 	"github.com/driangle/taskmd/sdk/go/next"
 	"github.com/driangle/taskmd/sdk/go/search"
@@ -1767,5 +1768,180 @@ func TestHandleBoard_WithProject(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("expected project task P01 in board response")
+	}
+}
+
+// Task ID prefix filter on board, stats and feed (TMD-014).
+
+// createPrefixTaskDir holds one TMD task and two CON tasks in the same phase.
+func createPrefixTaskDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, tk := range []struct{ id, status string }{
+		{"TMD-001", "pending"},
+		{"CON-001", "completed"},
+		{"CON-002", "pending"},
+	} {
+		body := fmt.Sprintf("---\nid: %q\ntitle: %q\nstatus: %s\nphase: alpha\n---\n# %s\n", tk.id, tk.id, tk.status, tk.id)
+		if err := os.WriteFile(filepath.Join(dir, tk.id+"-task.md"), []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestMatchesTaskPrefix(t *testing.T) {
+	cases := []struct {
+		id, prefix string
+		want       bool
+	}{
+		{"anything", "", true},
+		{"009", "", true},
+		{"TMD-012", "TMD-", true},
+		{"tmd-012", "TMD-", false},
+		{"TMD-012", "tmd-", false},
+		{"CON-003", "TMD-", false},
+		{"TMD-", "TMD-", false},
+		{"TMD-009b", "TMD-", false},
+		{"TMD-009-extra", "TMD-", false},
+		{"WEB2-001", "WEB2-", false},
+		{"009", "TMD-", false},
+	}
+	for _, c := range cases {
+		if got := matchesTaskPrefix(c.id, c.prefix); got != c.want {
+			t.Errorf("matchesTaskPrefix(%q, %q) = %v, want %v", c.id, c.prefix, got, c.want)
+		}
+	}
+}
+
+func boardCounts(t *testing.T, dp *DataProvider, query string) map[string]int {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	handleBoard(dp, nil, effort.Default())(rec, httptest.NewRequest(http.MethodGet, "/api/board?"+query, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
+	}
+	var groups []board.JSONGroup
+	if err := json.Unmarshal(rec.Body.Bytes(), &groups); err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int{}
+	for _, g := range groups {
+		if g.Count != len(g.Tasks) {
+			t.Errorf("group %q count %d != %d cards", g.Group, g.Count, len(g.Tasks))
+		}
+		counts[g.Group] = g.Count
+	}
+	return counts
+}
+
+func TestHandleBoard_PrefixScopesCardsAndCounts(t *testing.T) {
+	dp := NewDataProvider(createPrefixTaskDir(t), false)
+
+	got := boardCounts(t, dp, "groupBy=status&phase=alpha&prefix=TMD-")
+	if want := map[string]int{"pending": 1, "completed": 0}; !reflect.DeepEqual(got, want) {
+		t.Errorf("TMD- board = %v, want %v", got, want)
+	}
+
+	// An empty subset keeps the columns, each at zero.
+	if got, want := boardCounts(t, dp, "groupBy=status&prefix=ZZZ-"), (map[string]int{"pending": 0, "completed": 0}); !reflect.DeepEqual(got, want) {
+		t.Errorf("empty subset board = %v, want %v", got, want)
+	}
+
+	want := map[string]int{"pending": 2, "completed": 1}
+	if got := boardCounts(t, dp, "groupBy=status"); !reflect.DeepEqual(got, want) {
+		t.Errorf("all prefixes board = %v, want %v", got, want)
+	}
+}
+
+func statsFor(t *testing.T, dp *DataProvider, query string) metrics.Metrics {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	handleStats(dp)(rec, httptest.NewRequest(http.MethodGet, "/api/stats?"+query, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	var m metrics.Metrics
+	if err := json.Unmarshal(rec.Body.Bytes(), &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func TestHandleStats_PrefixScopesTotalsAndPhases(t *testing.T) {
+	dp := NewDataProvider(createPrefixTaskDir(t), false)
+
+	m := statsFor(t, dp, "phase=alpha&prefix=TMD-")
+	if m.TotalTasks != 1 || m.TasksByPhase["alpha"] != 1 || m.TasksByStatus["completed"] != 0 {
+		t.Errorf("TMD- stats = total %d phases %v statuses %v, want 1 task", m.TotalTasks, m.TasksByPhase, m.TasksByStatus)
+	}
+	if m := statsFor(t, dp, "prefix=ZZZ-"); m.TotalTasks != 0 || len(m.TasksByPhase) != 0 {
+		t.Errorf("empty subset stats = %+v, want zero", m)
+	}
+	if m := statsFor(t, dp, ""); m.TotalTasks != 3 || m.TasksByPhase["alpha"] != 3 {
+		t.Errorf("all prefixes stats = total %d phases %v, want 3", m.TotalTasks, m.TasksByPhase)
+	}
+}
+
+func TestHandleFeed_PrefixDropsUnrelatedBeforeLimit(t *testing.T) {
+	dir := t.TempDir()
+	// The CON entry is the most recent; limit=1 must still return the TMD one.
+	for id, ts := range map[string]string{"CON-001": "2099-01-02T10:00:00Z", "TMD-001": "2099-01-01T10:00:00Z"} {
+		wl := filepath.Join(dir, "sub", ".worklogs")
+		if err := os.MkdirAll(wl, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(wl, id+".md"), []byte("## "+ts+"\n\nnote for "+id+"\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dp := NewDataProvider(dir, false)
+
+	feedIDs := func(query string) []string {
+		rec := httptest.NewRecorder()
+		handleFeed(dp)(rec, httptest.NewRequest(http.MethodGet, "/api/feed?source=worklog&"+query, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
+		}
+		var entries []map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &entries); err != nil {
+			t.Fatal(err)
+		}
+		ids := []string{}
+		for _, e := range entries {
+			ids = append(ids, e["taskID"].(string))
+		}
+		return ids
+	}
+
+	if got := feedIDs("limit=1&prefix=TMD-"); !reflect.DeepEqual(got, []string{"TMD-001"}) {
+		t.Errorf("TMD- limit 1 = %v, want [TMD-001]", got)
+	}
+	if got := feedIDs("limit=1&prefix=ZZZ-"); len(got) != 0 {
+		t.Errorf("empty subset = %v, want none", got)
+	}
+	if got := feedIDs("limit=1"); !reflect.DeepEqual(got, []string{"CON-001"}) {
+		t.Errorf("all prefixes limit 1 = %v, want [CON-001]", got)
+	}
+}
+
+func TestFilterFeedByPrefix(t *testing.T) {
+	entries := []feed.FeedEntry{
+		{Message: "con only", TaskID: "CON-001"},
+		{Message: "file names tmd", Files: []feed.FileChange{{TaskID: "CON-002"}, {TaskID: "TMD-001"}}},
+		{Message: "files all con", Files: []feed.FileChange{{TaskID: "CON-002"}}},
+		{Message: "no id at all"},
+		{Message: "tmd own id", TaskID: "TMD-002"},
+	}
+	var got []string
+	for _, e := range filterFeedByPrefix(entries, "TMD-") {
+		got = append(got, e.Message)
+	}
+	want := []string{"file names tmd", "no id at all", "tmd own id"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("filtered = %v, want %v", got, want)
+	}
+	if n := len(filterFeedByPrefix(entries, "")); n != len(entries) {
+		t.Errorf("empty prefix kept %d of %d", n, len(entries))
 	}
 }
