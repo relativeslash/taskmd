@@ -75,6 +75,7 @@ export interface GraphNode {
   status: string;
   priority?: string;
   group?: string;
+  parent?: string;
 }
 
 export interface GraphEdge {

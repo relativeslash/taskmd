@@ -350,6 +350,38 @@ func TestHandleGraph(t *testing.T) {
 	}
 }
 
+func TestHandleGraph_ParentOnlyTree(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "FX-04-billing.md"), []byte("---\nid: FX-04\ntitle: Billing\nstatus: pending\ntype: epic\n---\n"), 0644)
+	os.WriteFile(filepath.Join(dir, "FX-05-invoicing.md"), []byte("---\nid: FX-05\ntitle: Invoicing\nstatus: pending\ntype: feature\nparent: FX-04\n---\n"), 0644)
+	dp := NewDataProvider(dir, false)
+
+	rec := httptest.NewRecorder()
+	handleGraph(dp)(rec, httptest.NewRequest(http.MethodGet, "/api/graph", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	var result struct {
+		Nodes []map[string]any `json:"nodes"`
+		Edges []map[string]any `json:"edges"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+		t.Fatalf("invalid JSON: %v", err)
+	}
+	parents := map[string]any{}
+	for _, n := range result.Nodes {
+		parents[n["id"].(string)] = n["parent"]
+	}
+	want := map[string]any{"FX-04": nil, "FX-05": "FX-04"}
+	if !reflect.DeepEqual(parents, want) {
+		t.Errorf("node parents = %v, want %v", parents, want)
+	}
+	if result.Edges == nil || len(result.Edges) != 0 {
+		t.Errorf("edges = %v, want empty list", result.Edges)
+	}
+}
+
 func TestHandleGraphMermaid(t *testing.T) {
 	dir := createTestTaskDir(t)
 	dp := NewDataProvider(dir, false)
