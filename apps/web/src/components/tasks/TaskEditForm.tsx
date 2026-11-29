@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Task, TaskUpdateRequest } from "../../api/types.ts";
 import { useConfig } from "../../hooks/use-config.ts";
 import { useProject } from "../../hooks/use-project.ts";
+import { useTasks } from "../../hooks/use-tasks.ts";
 import { FieldGrid, MetadataFields } from "./TaskEditFormFields.tsx";
 
 interface TaskEditFormProps {
@@ -14,6 +15,7 @@ interface TaskEditFormProps {
 export function TaskEditForm({ task, onSave, onCancel, error }: TaskEditFormProps) {
   const { project } = useProject();
   const { efforts } = useConfig(project);
+  const { data: tasks } = useTasks(undefined, project);
   const [title, setTitle] = useState(task.title);
   const [status, setStatus] = useState(task.status);
   const [priority, setPriority] = useState(task.priority);
@@ -25,6 +27,12 @@ export function TaskEditForm({ task, onSave, onCancel, error }: TaskEditFormProp
   const [tags, setTags] = useState((task.tags ?? []).join(", "));
   const [body, setBody] = useState(task.body ?? "");
   const [saving, setSaving] = useState(false);
+
+  // Advisory only: epic and feature parents are preferred, but any recorded
+  // parent is kept and never blocks a save. Unknown parents are left to validation.
+  const parentTask = parent ? tasks?.find((t) => t.id === parent) : undefined;
+  const nonstandardParent =
+    parentTask && parentTask.type !== "epic" && parentTask.type !== "feature" ? parentTask : undefined;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,6 +110,16 @@ export function TaskEditForm({ task, onSave, onCancel, error }: TaskEditFormProp
         tags={tags} onTagsChange={setTags}
         inputClasses={inputClasses}
       />
+
+      {nonstandardParent && (
+        <div
+          role="note"
+          className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded text-sm dark:bg-yellow-900/20 dark:border-yellow-800 dark:text-yellow-300"
+        >
+          Parent {nonstandardParent.id} {nonstandardParent.type ? `is a ${nonstandardParent.type}` : "has no type"}, not
+          an epic or feature. Epic or feature parents are preferred; you can still save this parent.
+        </div>
+      )}
 
       <div>
         <label htmlFor="task-body" className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">

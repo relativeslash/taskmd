@@ -942,3 +942,57 @@ func TestParseScopeEntries_NonSlicePaths(t *testing.T) {
 		t.Errorf("expected nil paths for non-slice paths, got %v", sc.Paths)
 	}
 }
+
+// --- Parent-type advisories ---
+
+func TestMergeValidationResults_CountsAdvisories(t *testing.T) {
+	target := &validator.ValidationResult{Advisories: 1}
+	source := &validator.ValidationResult{Advisories: 2}
+
+	mergeValidationResults(target, source)
+
+	if target.Advisories != 3 {
+		t.Errorf("expected 3 advisories, got %d", target.Advisories)
+	}
+}
+
+func TestOutputValidationText_ListsAdvisoriesApartFromErrors(t *testing.T) {
+	result := &validator.ValidationResult{
+		Issues: []validator.ValidationIssue{
+			{Level: validator.LevelAdvisory, TaskID: "FX-13", Message: "parent 'FX-12' has type 'bug'"},
+		},
+		Advisories: 1,
+		TaskCount:  3,
+	}
+
+	output, _ := captureOutput(t, func() {
+		outputValidationText(result, false)
+	})
+
+	if !strings.Contains(output, "1 advisory") || !strings.Contains(output, "FX-12") {
+		t.Errorf("expected advisory section naming the parent, got:\n%s", output)
+	}
+	if strings.Contains(output, "error(s)") || strings.Contains(output, "warning(s)") {
+		t.Errorf("advisory must not be reported as an error or warning, got:\n%s", output)
+	}
+}
+
+func TestRunValidate_BugParentIsAdvisoryOnly(t *testing.T) {
+	repo := newTaskRepo(t, map[string]string{
+		"001-bug.md":   "---\nid: \"001\"\ntitle: \"Fix rounding\"\ntype: bug\nstatus: completed\n---\n\nBody.\n",
+		"002-child.md": "---\nid: \"002\"\ntitle: \"Add test\"\nstatus: completed\nparent: \"001\"\n---\n\nBody.\n",
+	})
+
+	res := repo.Run("validate", "--format", "json")
+	if res.Err != nil {
+		t.Fatalf("an advisory must not fail validation: %v", res.Err)
+	}
+
+	var parsed validator.ValidationResult
+	if err := json.Unmarshal([]byte(res.Stdout), &parsed); err != nil {
+		t.Fatalf("failed to parse JSON: %v\noutput: %s", err, res.Stdout)
+	}
+	if parsed.Errors != 0 || parsed.Advisories != 1 {
+		t.Errorf("errors=%d advisories=%d, want 0 and 1\n%s", parsed.Errors, parsed.Advisories, res.Stdout)
+	}
+}

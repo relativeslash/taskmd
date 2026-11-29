@@ -119,4 +119,24 @@ describe("ValidateView", () => {
       expect(screen.getByText(file)).toBeInTheDocument();
     }
   });
+
+  it("lists advisories apart from errors and warnings, without failing the result", () => {
+    const issues = [
+      createValidationIssue({
+        level: "advisory",
+        task_id: "FX-13",
+        file_path: "tasks/FX-13.md",
+        message: "parent 'FX-12' has type 'bug'",
+      }),
+    ];
+
+    renderView(createValidationResult({ issues, advisories: 1 }));
+
+    const section = screen.getByRole("region", { name: "Advisories" });
+    expect(section).toHaveTextContent("FX-13");
+    expect(section).toHaveTextContent("parent 'FX-12' has type 'bug'");
+    expect(screen.queryByText("All tasks are valid")).not.toBeInTheDocument();
+    // Errors and warnings summary stays at zero.
+    expect(screen.getAllByText("0")).toHaveLength(2);
+  });
 });

@@ -19,11 +19,12 @@ type ValidateInput struct {
 }
 
 type validateOutput struct {
-	Valid     bool            `json:"valid"`
-	Errors    int             `json:"errors"`
-	Warnings  int             `json:"warnings"`
-	TaskCount int             `json:"task_count"`
-	Issues    []validateIssue `json:"issues"`
+	Valid      bool            `json:"valid"`
+	Errors     int             `json:"errors"`
+	Warnings   int             `json:"warnings"`
+	Advisories int             `json:"advisories,omitempty"`
+	TaskCount  int             `json:"task_count"`
+	Issues     []validateIssue `json:"issues"`
 }
 
 type validateIssue struct {
@@ -83,10 +84,11 @@ func buildValidateOutput(vr *validator.ValidationResult) validateOutput {
 	}
 
 	return validateOutput{
-		Valid:     vr.IsValid(),
-		Errors:    vr.Errors,
-		Warnings:  vr.Warnings,
-		TaskCount: vr.TaskCount,
-		Issues:    issues,
+		Valid:      vr.IsValid(),
+		Errors:     vr.Errors,
+		Warnings:   vr.Warnings,
+		Advisories: vr.Advisories,
+		TaskCount:  vr.TaskCount,
+		Issues:     issues,
 	}
 }

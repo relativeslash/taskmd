@@ -104,10 +104,12 @@ export interface ValidationResult {
   issues: ValidationIssue[];
   errors: number;
   warnings: number;
+  /** Guidance that never fails validation. Absent on servers older than this key. */
+  advisories?: number;
 }
 
 export interface ValidationIssue {
-  level: "error" | "warning";
+  level: "error" | "warning" | "advisory";
   task_id?: string;
   file_path?: string;
   message: string;

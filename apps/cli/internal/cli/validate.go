@@ -160,12 +160,16 @@ func outputValidationText(result *validator.ValidationResult, quiet bool) {
 	// Group issues by level
 	errors := []validator.ValidationIssue{}
 	warnings := []validator.ValidationIssue{}
+	advisories := []validator.ValidationIssue{}
 
 	for _, issue := range result.Issues {
-		if issue.Level == validator.LevelError {
+		switch issue.Level {
+		case validator.LevelError:
 			errors = append(errors, issue)
-		} else if issue.Level == validator.LevelWarning {
+		case validator.LevelWarning:
 			warnings = append(warnings, issue)
+		case validator.LevelAdvisory:
+			advisories = append(advisories, issue)
 		}
 	}
 
@@ -185,6 +189,14 @@ func outputValidationText(result *validator.ValidationResult, quiet bool) {
 		}
 	}
 
+	// Print advisories, apart from errors and warnings
+	if len(advisories) > 0 {
+		fmt.Printf("\n%s Found %d advisory(ies):\n\n", formatDim("ℹ", r), len(advisories))
+		for _, issue := range advisories {
+			printIssue(issue, r)
+		}
+	}
+
 	// Print summary
 	fmt.Println()
 	if result.Errors > 0 {
@@ -197,6 +209,9 @@ func outputValidationText(result *validator.ValidationResult, quiet bool) {
 	} else if result.Warnings > 0 {
 		fmt.Printf("Validated %d task(s) with %s\n", result.TaskCount,
 			formatWarning(fmt.Sprintf("%d warning(s)", result.Warnings), r))
+	}
+	if result.Errors == 0 && result.Warnings == 0 && len(advisories) > 0 {
+		fmt.Printf("Validated %d task(s): valid, %d advisory(ies)\n", result.TaskCount, len(advisories))
 	}
 }
 
@@ -468,4 +483,5 @@ func mergeValidationResults(target, source *validator.ValidationResult) {
 	target.Issues = append(target.Issues, source.Issues...)
 	target.Errors += source.Errors
 	target.Warnings += source.Warnings
+	target.Advisories += source.Advisories
 }
