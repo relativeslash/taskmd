@@ -5,6 +5,10 @@ import { createGraphData, createGraphNode } from "../test-utils/fixtures.ts";
 vi.mock("../hooks/use-graph.ts", () => ({ useGraph: vi.fn() }));
 vi.mock("../hooks/use-phase.tsx", () => ({ usePhase: () => ({ phase: null }) }));
 vi.mock("../hooks/use-project.ts", () => ({ useProject: () => ({ project: null }) }));
+vi.mock("../hooks/use-task-prefix.tsx", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../hooks/use-task-prefix.tsx")>()),
+  useTaskPrefix: () => ({ prefix: null, setPrefix: vi.fn() }),
+}));
 vi.mock("@xyflow/react", () => ({
   ReactFlowProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));

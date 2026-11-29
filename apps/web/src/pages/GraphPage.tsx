@@ -3,13 +3,14 @@ import { ReactFlowProvider } from "@xyflow/react";
 import { useGraph } from "../hooks/use-graph.ts";
 import { usePhase } from "../hooks/use-phase.tsx";
 import { useProject } from "../hooks/use-project.ts";
+import { matchesTaskPrefix, useTaskPrefix } from "../hooks/use-task-prefix.tsx";
 import { GraphView } from "../components/graph/GraphView.tsx";
 import { GraphFilters } from "../components/graph/GraphFilters.tsx";
 import { GraphStats } from "../components/graph/GraphStats.tsx";
 import { GraphSearch } from "../components/graph/GraphSearch.tsx";
 import { GraphLegend } from "../components/graph/GraphLegend.tsx";
 import { useGraphLayout } from "../components/graph/useGraphLayout.ts";
-import { findMatchedNodeIds, filterGraphByStatus } from "../components/graph/graph-utils.ts";
+import { findMatchedNodeIds, filterGraphByPrefix, filterGraphByStatus } from "../components/graph/graph-utils.ts";
 import { LoadingState } from "../components/shared/LoadingState.tsx";
 import { ErrorState } from "../components/shared/ErrorState.tsx";
 import type { Viewport } from "@xyflow/react";
@@ -24,6 +25,7 @@ const savedState = {
 export function GraphPage() {
   const { phase } = usePhase();
   const { project } = useProject();
+  const { prefix } = useTaskPrefix();
   const { data, error, isLoading, mutate } = useGraph(phase, project);
   const [selectedStatuses, setSelectedStatuses] = useState<Set<string>>(savedState.statuses);
   const [collapsed, setCollapsed] = useState(savedState.collapsed);
@@ -35,8 +37,8 @@ export function GraphPage() {
   );
 
   const filteredData = useMemo(
-    () => (!data ? undefined : filterGraphByStatus(data, selectedStatuses)),
-    [data, selectedStatuses],
+    () => (!data ? undefined : filterGraphByPrefix(filterGraphByStatus(data, selectedStatuses), prefix)),
+    [data, selectedStatuses, prefix],
   );
 
   const { nodes, edges } = useGraphLayout(filteredData, collapsed);
@@ -94,7 +96,7 @@ export function GraphPage() {
             onToggleStatus={toggleStatus}
             onClearFilters={clearFilters}
           />
-          <GraphStats data={data} visibleCount={nodes.length} />
+          <GraphStats data={data} visibleCount={nodes.filter((n) => matchesTaskPrefix(n.id, prefix)).length} />
         </div>
       </div>
       <ReactFlowProvider>
