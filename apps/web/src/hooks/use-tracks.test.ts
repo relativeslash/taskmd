@@ -29,4 +29,14 @@ describe("useTracks", () => {
     renderHook(() => useTracks(0, null, "proj"));
     expect(mockUseSWR).toHaveBeenCalledWith("/api/tracks?project=proj", expect.any(Function));
   });
+
+  it("includes prefix param in the query and cache key", () => {
+    renderHook(() => useTracks(1, "mvp", null, "TMD-"));
+    expect(mockUseSWR).toHaveBeenCalledWith("/api/tracks?limit=1&phase=mvp&prefix=TMD-", expect.any(Function));
+  });
+
+  it("omits prefix param for All prefixes", () => {
+    renderHook(() => useTracks(0, null, null, null));
+    expect(mockUseSWR).toHaveBeenLastCalledWith("/api/tracks", expect.any(Function));
+  });
 });

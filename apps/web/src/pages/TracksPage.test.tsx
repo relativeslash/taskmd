@@ -15,6 +15,11 @@ vi.mock("../hooks/use-project.ts", () => ({
   useProject: () => ({ project: null, setProject: vi.fn() }),
 }));
 
+let mockPrefix: string | null = null;
+vi.mock("../hooks/use-task-prefix.tsx", () => ({
+  useTaskPrefix: () => ({ prefix: mockPrefix, setPrefix: vi.fn() }),
+}));
+
 vi.mock("../components/tracks/TracksView.tsx", () => ({
   TracksView: () => <div data-testid="tracks-view">TracksView</div>,
 }));
@@ -57,6 +62,22 @@ describe("TracksPage", () => {
     });
     render(<TracksPage />);
     expect(screen.getByTestId("tracks-view")).toBeInTheDocument();
+  });
+
+  it("passes the selected task ID prefix to useTracks", () => {
+    mockPrefix = "TMD-";
+    mockUseTracks.mockReturnValue({
+      data: createTracksResult(),
+      error: undefined,
+      isLoading: false,
+      mutate: vi.fn(),
+      isValidating: false,
+    });
+    render(<TracksPage />);
+    expect(mockUseTracks).toHaveBeenLastCalledWith(0, null, null, "TMD-");
+    mockPrefix = null;
+    render(<TracksPage />);
+    expect(mockUseTracks).toHaveBeenLastCalledWith(0, null, null, null);
   });
 
   it("calls mutate when retry is clicked in error state", () => {

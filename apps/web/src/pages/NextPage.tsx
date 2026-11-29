@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router-dom";
 import { useNext } from "../hooks/use-next.ts";
 import { usePhase } from "../hooks/use-phase.tsx";
 import { useProject } from "../hooks/use-project.ts";
+import { useTaskPrefix } from "../hooks/use-task-prefix.tsx";
 import { NextView } from "../components/next/NextView.tsx";
 import { LoadingState } from "../components/shared/LoadingState.tsx";
 import { ErrorState } from "../components/shared/ErrorState.tsx";
@@ -12,7 +13,8 @@ export function NextPage() {
   const group = searchParams.get("group") ?? "";
   const { phase } = usePhase();
   const { project } = useProject();
-  const { data, error, isLoading, mutate } = useNext(limit, group || undefined, phase, project);
+  const { prefix } = useTaskPrefix();
+  const { data, error, isLoading, mutate } = useNext(limit, group || undefined, phase, project, prefix);
 
   function setLimit(n: number) {
     setSearchParams(

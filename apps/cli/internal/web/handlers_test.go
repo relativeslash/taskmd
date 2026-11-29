@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
@@ -1134,6 +1135,146 @@ func TestHandleTracks_WithLimit(t *testing.T) {
 	limited := fetchTracksResult(t, dp, "?limit=1")
 	if len(limited.Tracks) != 1 {
 		t.Fatalf("expected 1 track with limit=1, got %d", len(limited.Tracks))
+	}
+}
+
+// Task ID prefix tests for /api/next and /api/tracks
+
+// createPrefixTestDir builds a mixed source: actionable CON tasks and an
+// unprefixed task outrank the TMD tasks, unfinished CON-003 blocks TMD-012,
+// and TMD-021 is ready only because completed CON-006 is still in the source.
+func createPrefixTestDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	tasks := map[string]string{
+		"009":     "id: \"009\"\nstatus: pending\npriority: high",
+		"CON-001": "id: CON-001\nstatus: pending\npriority: critical\nphase: p1\ntouches:\n  - con/a",
+		"CON-002": "id: CON-002\nstatus: pending\npriority: critical\ntouches:\n  - con/b",
+		"CON-003": "id: CON-003\nstatus: pending\npriority: high\ntouches:\n  - con/d",
+		"CON-004": "id: CON-004\nstatus: pending\npriority: critical\ntouches:\n  - con/c",
+		"CON-006": "id: CON-006\nstatus: completed\npriority: high",
+		"TMD-012": "id: TMD-012\nstatus: pending\npriority: critical\ndependencies:\n  - CON-003\ntouches:\n  - tmd/endpoint",
+		"TMD-020": "id: TMD-020\nstatus: pending\npriority: medium\nphase: p1\ntouches:\n  - tmd/docs",
+		"TMD-021": "id: TMD-021\nstatus: pending\npriority: low\ndependencies:\n  - CON-006\ntouches:\n  - tmd/notes",
+	}
+	for id, fm := range tasks {
+		content := "---\ntitle: \"" + id + "\"\n" + fm + "\n---\n"
+		if err := os.WriteFile(filepath.Join(dir, id+".md"), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func fetchNextIDs(t *testing.T, dp *DataProvider, query string) []string {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/next"+query, nil)
+	rec := httptest.NewRecorder()
+	handleNext(dp, Config{})(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var recs []next.Recommendation
+	if err := json.Unmarshal(rec.Body.Bytes(), &recs); err != nil {
+		t.Fatalf("invalid JSON: %v", err)
+	}
+	ids := []string{}
+	for i, r := range recs {
+		if r.Rank != i+1 {
+			t.Errorf("%s: rank %d at position %d", r.ID, r.Rank, i+1)
+		}
+		ids = append(ids, r.ID)
+	}
+	return ids
+}
+
+// trackTaskIDs lists task IDs per track, then the flexible task IDs last.
+func trackTaskIDs(result tracks.Result) [][]string {
+	out := [][]string{}
+	for _, track := range result.Tracks {
+		ids := []string{}
+		for _, task := range track.Tasks {
+			ids = append(ids, task.ID)
+		}
+		out = append(out, ids)
+	}
+	flexible := []string{}
+	for _, task := range result.Flexible {
+		flexible = append(flexible, task.ID)
+	}
+	return append(out, flexible)
+}
+
+func TestHandleNext_Prefix(t *testing.T) {
+	dp := NewDataProvider(createPrefixTestDir(t), false)
+	cases := []struct {
+		name, query string
+		want        []string
+	}{
+		{"limit one skips higher-ranked non-matches", "?prefix=TMD-&limit=1", []string{"TMD-020"}},
+		{"cross-prefix blocker and completed dependency stay effective", "?prefix=TMD-", []string{"TMD-020", "TMD-021"}},
+		{"selected prefix hides other prefixes", "?prefix=CON-&limit=10", []string{"CON-003", "CON-001", "CON-002", "CON-004"}},
+		{"case-sensitive prefix matches nothing", "?prefix=tmd-", []string{}},
+		{"phase combines with prefix", "?phase=p1&prefix=TMD-&limit=1", []string{"TMD-020"}},
+		{"phase without prefix is unchanged", "?phase=p1", []string{"CON-001", "TMD-020"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := fetchNextIDs(t, dp, tc.query); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestHandleNext_NoPrefixIsUnfiltered(t *testing.T) {
+	dp := NewDataProvider(createPrefixTestDir(t), false)
+	want := []string{"009", "CON-001", "CON-002", "CON-003", "CON-004", "TMD-020", "TMD-021"}
+	for _, query := range []string{"?limit=10", "?prefix=&limit=10"} {
+		got := fetchNextIDs(t, dp, query)
+		sorted := append([]string(nil), got...)
+		sort.Strings(sorted)
+		if !reflect.DeepEqual(sorted, want) {
+			t.Errorf("%s: got %v, want the same set as %v", query, got, want)
+		}
+	}
+	if got := fetchNextIDs(t, dp, "?limit=1"); len(got) != 1 || strings.HasPrefix(got[0], "TMD-") {
+		t.Errorf("expected a non-TMD task to fill the only unfiltered slot, got %v", got)
+	}
+}
+
+func TestHandleTracks_Prefix(t *testing.T) {
+	dp := NewDataProvider(createPrefixTestDir(t), false)
+	cases := []struct {
+		name, query string
+		want        [][]string
+	}{
+		{"omits unrelated and blocked work", "?prefix=TMD-", [][]string{{"TMD-020"}, {"TMD-021"}, {}}},
+		{"limit applies after the cut", "?prefix=TMD-&limit=1", [][]string{{"TMD-020"}, {}}},
+		{"phase combines with prefix", "?phase=p1&prefix=TMD-", [][]string{{"TMD-020"}, {}}},
+		{"case-sensitive prefix matches nothing", "?prefix=tmd-", [][]string{{}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := trackTaskIDs(fetchTracksResult(t, dp, tc.query)); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestHandleTracks_NoPrefixIsUnfiltered(t *testing.T) {
+	dp := NewDataProvider(createPrefixTestDir(t), false)
+	want := fetchTracksResult(t, dp, "")
+	if got := fetchTracksResult(t, dp, "?prefix="); !reflect.DeepEqual(got, want) {
+		t.Errorf("empty prefix changed tracks: got %v, want %v", got, want)
+	}
+	all := trackTaskIDs(want)
+	if flexible := all[len(all)-1]; !reflect.DeepEqual(flexible, []string{"009"}) {
+		t.Errorf("expected unprefixed 009 as flexible work, got %v", flexible)
+	}
+	if len(all)-1 != 6 {
+		t.Errorf("expected six unfiltered tracks, got %v", all)
 	}
 }
 
