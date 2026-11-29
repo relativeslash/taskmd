@@ -32,6 +32,10 @@ vi.mock("./ProjectSelector.tsx", () => ({
   ProjectSelector: () => <div data-testid="project-selector" />,
 }));
 
+vi.mock("./TaskPrefixSelector.tsx", () => ({
+  TaskPrefixSelector: () => <div data-testid="task-prefix-selector" />,
+}));
+
 import { Shell } from "./Shell.tsx";
 
 function renderShell(initialEntries = ["/"]) {
@@ -77,6 +81,11 @@ describe("Shell", () => {
     renderShell();
     expect(screen.getByTestId("child-content")).toBeDefined();
     expect(screen.getByText("Page Content")).toBeDefined();
+  });
+
+  it("renders the task ID prefix control beside the other selectors", () => {
+    renderShell();
+    expect(screen.getByTestId("task-prefix-selector")).toBeDefined();
   });
 
   it("renders skip-to-main-content link", () => {

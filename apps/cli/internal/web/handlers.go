@@ -231,16 +231,27 @@ func handleBoard(dp *DataProvider, phases []PhaseInfo, efforts effort.Scale) htt
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		prefix := r.URL.Query().Get("prefix")
 
 		groupBy := r.URL.Query().Get("groupBy")
 		if groupBy == "" {
 			groupBy = "status"
 		}
 
-		grouped, err := board.GroupTasks(tasks, groupBy, efforts)
+		grouped, err := board.GroupTasks(filterTasksByPrefix(tasks, prefix), groupBy, efforts)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
+		}
+		if prefix != "" {
+			// Columns of the unscoped board stay, at zero when nothing matches.
+			full, _ := board.GroupTasks(tasks, groupBy, efforts)
+			for _, k := range full.Keys {
+				if _, ok := grouped.Groups[k]; !ok {
+					grouped.Groups[k] = nil
+				}
+			}
+			grouped.Keys = full.Keys
 		}
 
 		if groupBy == "phase" && len(phases) > 0 {
@@ -310,7 +321,7 @@ func handleStats(dp *DataProvider) http.HandlerFunc {
 			return
 		}
 
-		m := metrics.Calculate(tasks)
+		m := metrics.Calculate(filterTasksByPrefix(tasks, r.URL.Query().Get("prefix")))
 		writeJSON(w, m)
 	}
 }
@@ -352,8 +363,16 @@ func handleNext(dp *DataProvider, cfg Config) http.HandlerFunc {
 
 		filters := r.URL.Query()["filter"]
 
+		// With a prefix, rank the whole source so non-matching tasks cannot
+		// consume the limit; the cut and the limit are applied afterwards.
+		prefix := r.URL.Query().Get("prefix")
+		recLimit := limit
+		if prefix != "" {
+			recLimit = max(len(tasks), 1)
+		}
+
 		recs, err := next.Recommend(tasks, next.Options{
-			Limit:             limit,
+			Limit:             recLimit,
 			Filters:           filters,
 			ArchivedTasks:     archivedTasks,
 			PhaseOrder:        phaseIDs(phases),
@@ -365,6 +384,20 @@ func handleNext(dp *DataProvider, cfg Config) http.HandlerFunc {
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
+		}
+
+		if prefix != "" {
+			kept := []next.Recommendation{}
+			for _, rec := range recs {
+				if len(kept) == limit {
+					break
+				}
+				if matchesTaskPrefix(rec.ID, prefix) {
+					rec.Rank = len(kept) + 1
+					kept = append(kept, rec)
+				}
+			}
+			recs = kept
 		}
 
 		writeJSON(w, recs)
@@ -400,6 +433,17 @@ func handleTracks(dp *DataProvider, efforts effort.Scale) http.HandlerFunc {
 			return
 		}
 
+		if prefix := r.URL.Query().Get("prefix"); prefix != "" {
+			kept := []tracks.Track{}
+			for _, track := range result.Tracks {
+				if track.Tasks = matchingTrackTasks(track.Tasks, prefix); len(track.Tasks) > 0 {
+					kept = append(kept, track)
+				}
+			}
+			result.Tracks = kept
+			result.Flexible = matchingTrackTasks(result.Flexible, prefix)
+		}
+
 		if v := r.URL.Query().Get("limit"); v != "" {
 			if n, parseErr := strconv.Atoi(v); parseErr == nil && n > 0 && n < len(result.Tracks) {
 				result.Tracks = result.Tracks[:n]
@@ -408,6 +452,16 @@ func handleTracks(dp *DataProvider, efforts effort.Scale) http.HandlerFunc {
 
 		writeJSON(w, result)
 	}
+}
+
+func matchingTrackTasks(tasks []tracks.TrackTask, prefix string) []tracks.TrackTask {
+	kept := []tracks.TrackTask{}
+	for _, t := range tasks {
+		if matchesTaskPrefix(t.ID, prefix) {
+			kept = append(kept, t)
+		}
+	}
+	return kept
 }
 
 func handleValidate(dp *DataProvider, efforts effort.Scale) http.HandlerFunc {
@@ -630,18 +684,31 @@ func handleFeed(dp *DataProvider) http.HandlerFunc {
 			return
 		}
 
-		entries, err := feed.Query(feed.Options{
-			TasksDir:  dp.ScanDir(),
-			Limit:     limit,
-			Since:     q.Get("since"),
-			Scope:     q.Get("scope"),
-			Source:    source,
-			GitLogFn:  webGitLog,
-			GitShowFn: webGitShow,
-		})
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
+		prefix := q.Get("prefix")
+		var entries []feed.FeedEntry
+		// Query truncates to its limit, so with a prefix widen it until the
+		// matching entries fill the limit or the source runs out.
+		for fetch := limit; ; fetch *= 2 {
+			all, err := feed.Query(feed.Options{
+				TasksDir:  dp.ScanDir(),
+				Limit:     fetch,
+				Since:     q.Get("since"),
+				Scope:     q.Get("scope"),
+				Source:    source,
+				GitLogFn:  webGitLog,
+				GitShowFn: webGitShow,
+			})
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			entries = filterFeedByPrefix(all, prefix)
+			if prefix == "" || len(entries) >= limit || len(all) < fetch {
+				break
+			}
+		}
+		if len(entries) > limit {
+			entries = entries[:limit]
 		}
 
 		if entries == nil {

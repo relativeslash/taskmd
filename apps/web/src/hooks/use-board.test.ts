@@ -39,4 +39,17 @@ describe("useBoard", () => {
     renderHook(() => useBoard("status", null));
     expect(mockUseSWR).toHaveBeenCalledWith("/api/board?groupBy=status", expect.any(Function));
   });
+
+  it("sends prefix separately from phase and project, and keys the request on it", () => {
+    renderHook(() => useBoard("status", "mvp", "proj", "TMD-"));
+    expect(mockUseSWR).toHaveBeenCalledWith(
+      "/api/board?groupBy=status&phase=mvp&project=proj&prefix=TMD-",
+      expect.any(Function),
+    );
+  });
+
+  it("omits prefix when null", () => {
+    renderHook(() => useBoard("status", null, null, null));
+    expect(mockUseSWR).toHaveBeenCalledWith("/api/board?groupBy=status", expect.any(Function));
+  });
 });

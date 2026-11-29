@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import type { Task } from "../../api/types.ts";
 import { usePhase } from "../../hooks/use-phase.tsx";
 import { useConfig } from "../../hooks/use-config.ts";
+import { matchesTaskPrefix } from "../../hooks/use-task-prefix.tsx";
 import { STATUSES, PRIORITIES, TYPES } from "./TaskTable/constants.ts";
 import { FilterBar } from "./TaskTable/FilterBar.tsx";
 import { createTaskColumns } from "./TaskTable/columns.tsx";
@@ -22,9 +23,11 @@ interface TaskTableProps {
   initialTypes?: string[];
   initialPhases?: string[];
   project?: string | null;
+  /** Task ID prefix; null shows every prefix. */
+  prefix?: string | null;
 }
 
-export function TaskTable({ tasks, initialTags, initialStatuses, initialPriorities, initialEffort, initialTypes, initialPhases, project }: TaskTableProps) {
+export function TaskTable({ tasks, initialTags, initialStatuses, initialPriorities, initialEffort, initialTypes, initialPhases, project, prefix = null }: TaskTableProps) {
   const [, setSearchParams] = useSearchParams();
   const { efforts } = useConfig(project);
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -108,10 +111,11 @@ export function TaskTable({ tasks, initialTags, initialStatuses, initialPrioriti
     });
   }, [syncFiltersToUrl]);
 
+  // The prefix narrows matches only: useTaskTree still orders every task, so ancestors stay as context.
   const filteredTasks = useMemo(
-    () => applyFilters(tasks, filterState, efforts),
+    () => applyFilters(tasks, filterState, efforts).filter((task) => matchesTaskPrefix(task.id, prefix)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- filterState is derived from these individual deps
-    [tasks, selectedStatuses, selectedPriorities, selectedTypes, selectedTags, selectedEffort, selectedPhases, globalFilter, efforts],
+    [tasks, selectedStatuses, selectedPriorities, selectedTypes, selectedTags, selectedEffort, selectedPhases, globalFilter, efforts, prefix],
   );
 
   const taskStatusMap = useMemo(

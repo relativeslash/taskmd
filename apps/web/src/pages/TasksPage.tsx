@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router-dom";
 import { useTasks } from "../hooks/use-tasks.ts";
 import { usePhase } from "../hooks/use-phase.tsx";
 import { useProject } from "../hooks/use-project.ts";
+import { useTaskPrefix } from "../hooks/use-task-prefix.tsx";
 import { TaskTable } from "../components/tasks/TaskTable.tsx";
 import { LoadingState } from "../components/shared/LoadingState.tsx";
 import { ErrorState } from "../components/shared/ErrorState.tsx";
@@ -10,6 +11,7 @@ export function TasksPage() {
   const [searchParams] = useSearchParams();
   const { phase } = usePhase();
   const { project } = useProject();
+  const { prefix } = useTaskPrefix();
   const { data, error, isLoading, mutate } = useTasks(phase, project);
 
   if (isLoading) return <LoadingState variant="table" />;
@@ -41,6 +43,7 @@ export function TasksPage() {
       initialTypes={initialTypes}
       initialPhases={initialPhases}
       project={project}
+      prefix={prefix}
     />
   );
 }

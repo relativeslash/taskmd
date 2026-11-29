@@ -8,12 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
 	"github.com/driangle/taskmd/apps/cli/internal/worktree"
 	"github.com/driangle/taskmd/sdk/go/board"
 	"github.com/driangle/taskmd/sdk/go/effort"
+	"github.com/driangle/taskmd/sdk/go/feed"
 	"github.com/driangle/taskmd/sdk/go/metrics"
 	"github.com/driangle/taskmd/sdk/go/next"
 	"github.com/driangle/taskmd/sdk/go/search"
@@ -1137,6 +1139,146 @@ func TestHandleTracks_WithLimit(t *testing.T) {
 	}
 }
 
+// Task ID prefix tests for /api/next and /api/tracks
+
+// createPrefixTestDir builds a mixed source: actionable CON tasks and an
+// unprefixed task outrank the TMD tasks, unfinished CON-003 blocks TMD-012,
+// and TMD-021 is ready only because completed CON-006 is still in the source.
+func createPrefixTestDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	tasks := map[string]string{
+		"009":     "id: \"009\"\nstatus: pending\npriority: high",
+		"CON-001": "id: CON-001\nstatus: pending\npriority: critical\nphase: p1\ntouches:\n  - con/a",
+		"CON-002": "id: CON-002\nstatus: pending\npriority: critical\ntouches:\n  - con/b",
+		"CON-003": "id: CON-003\nstatus: pending\npriority: high\ntouches:\n  - con/d",
+		"CON-004": "id: CON-004\nstatus: pending\npriority: critical\ntouches:\n  - con/c",
+		"CON-006": "id: CON-006\nstatus: completed\npriority: high",
+		"TMD-012": "id: TMD-012\nstatus: pending\npriority: critical\ndependencies:\n  - CON-003\ntouches:\n  - tmd/endpoint",
+		"TMD-020": "id: TMD-020\nstatus: pending\npriority: medium\nphase: p1\ntouches:\n  - tmd/docs",
+		"TMD-021": "id: TMD-021\nstatus: pending\npriority: low\ndependencies:\n  - CON-006\ntouches:\n  - tmd/notes",
+	}
+	for id, fm := range tasks {
+		content := "---\ntitle: \"" + id + "\"\n" + fm + "\n---\n"
+		if err := os.WriteFile(filepath.Join(dir, id+".md"), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func fetchNextIDs(t *testing.T, dp *DataProvider, query string) []string {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/next"+query, nil)
+	rec := httptest.NewRecorder()
+	handleNext(dp, Config{})(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var recs []next.Recommendation
+	if err := json.Unmarshal(rec.Body.Bytes(), &recs); err != nil {
+		t.Fatalf("invalid JSON: %v", err)
+	}
+	ids := []string{}
+	for i, r := range recs {
+		if r.Rank != i+1 {
+			t.Errorf("%s: rank %d at position %d", r.ID, r.Rank, i+1)
+		}
+		ids = append(ids, r.ID)
+	}
+	return ids
+}
+
+// trackTaskIDs lists task IDs per track, then the flexible task IDs last.
+func trackTaskIDs(result tracks.Result) [][]string {
+	out := [][]string{}
+	for _, track := range result.Tracks {
+		ids := []string{}
+		for _, task := range track.Tasks {
+			ids = append(ids, task.ID)
+		}
+		out = append(out, ids)
+	}
+	flexible := []string{}
+	for _, task := range result.Flexible {
+		flexible = append(flexible, task.ID)
+	}
+	return append(out, flexible)
+}
+
+func TestHandleNext_Prefix(t *testing.T) {
+	dp := NewDataProvider(createPrefixTestDir(t), false)
+	cases := []struct {
+		name, query string
+		want        []string
+	}{
+		{"limit one skips higher-ranked non-matches", "?prefix=TMD-&limit=1", []string{"TMD-020"}},
+		{"cross-prefix blocker and completed dependency stay effective", "?prefix=TMD-", []string{"TMD-020", "TMD-021"}},
+		{"selected prefix hides other prefixes", "?prefix=CON-&limit=10", []string{"CON-003", "CON-001", "CON-002", "CON-004"}},
+		{"case-sensitive prefix matches nothing", "?prefix=tmd-", []string{}},
+		{"phase combines with prefix", "?phase=p1&prefix=TMD-&limit=1", []string{"TMD-020"}},
+		{"phase without prefix is unchanged", "?phase=p1", []string{"CON-001", "TMD-020"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := fetchNextIDs(t, dp, tc.query); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestHandleNext_NoPrefixIsUnfiltered(t *testing.T) {
+	dp := NewDataProvider(createPrefixTestDir(t), false)
+	want := []string{"009", "CON-001", "CON-002", "CON-003", "CON-004", "TMD-020", "TMD-021"}
+	for _, query := range []string{"?limit=10", "?prefix=&limit=10"} {
+		got := fetchNextIDs(t, dp, query)
+		sorted := append([]string(nil), got...)
+		sort.Strings(sorted)
+		if !reflect.DeepEqual(sorted, want) {
+			t.Errorf("%s: got %v, want the same set as %v", query, got, want)
+		}
+	}
+	if got := fetchNextIDs(t, dp, "?limit=1"); len(got) != 1 || strings.HasPrefix(got[0], "TMD-") {
+		t.Errorf("expected a non-TMD task to fill the only unfiltered slot, got %v", got)
+	}
+}
+
+func TestHandleTracks_Prefix(t *testing.T) {
+	dp := NewDataProvider(createPrefixTestDir(t), false)
+	cases := []struct {
+		name, query string
+		want        [][]string
+	}{
+		{"omits unrelated and blocked work", "?prefix=TMD-", [][]string{{"TMD-020"}, {"TMD-021"}, {}}},
+		{"limit applies after the cut", "?prefix=TMD-&limit=1", [][]string{{"TMD-020"}, {}}},
+		{"phase combines with prefix", "?phase=p1&prefix=TMD-", [][]string{{"TMD-020"}, {}}},
+		{"case-sensitive prefix matches nothing", "?prefix=tmd-", [][]string{{}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := trackTaskIDs(fetchTracksResult(t, dp, tc.query)); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestHandleTracks_NoPrefixIsUnfiltered(t *testing.T) {
+	dp := NewDataProvider(createPrefixTestDir(t), false)
+	want := fetchTracksResult(t, dp, "")
+	if got := fetchTracksResult(t, dp, "?prefix="); !reflect.DeepEqual(got, want) {
+		t.Errorf("empty prefix changed tracks: got %v, want %v", got, want)
+	}
+	all := trackTaskIDs(want)
+	if flexible := all[len(all)-1]; !reflect.DeepEqual(flexible, []string{"009"}) {
+		t.Errorf("expected unprefixed 009 as flexible work, got %v", flexible)
+	}
+	if len(all)-1 != 6 {
+		t.Errorf("expected six unfiltered tracks, got %v", all)
+	}
+}
+
 // GET /api/search tests
 
 func TestHandleSearch_Success(t *testing.T) {
@@ -1626,5 +1768,156 @@ func TestHandleBoard_WithProject(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("expected project task P01 in board response")
+	}
+}
+
+// Task ID prefix filter on board, stats and feed (TMD-014).
+
+// createPrefixTaskDir holds one TMD task and two CON tasks in the same phase.
+func createPrefixTaskDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, tk := range []struct{ id, status string }{
+		{"TMD-001", "pending"},
+		{"CON-001", "completed"},
+		{"CON-002", "pending"},
+	} {
+		body := fmt.Sprintf("---\nid: %q\ntitle: %q\nstatus: %s\nphase: alpha\n---\n# %s\n", tk.id, tk.id, tk.status, tk.id)
+		if err := os.WriteFile(filepath.Join(dir, tk.id+"-task.md"), []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func boardCounts(t *testing.T, dp *DataProvider, query string) map[string]int {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	handleBoard(dp, nil, effort.Default())(rec, httptest.NewRequest(http.MethodGet, "/api/board?"+query, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
+	}
+	var groups []board.JSONGroup
+	if err := json.Unmarshal(rec.Body.Bytes(), &groups); err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int{}
+	for _, g := range groups {
+		if g.Count != len(g.Tasks) {
+			t.Errorf("group %q count %d != %d cards", g.Group, g.Count, len(g.Tasks))
+		}
+		counts[g.Group] = g.Count
+	}
+	return counts
+}
+
+func TestHandleBoard_PrefixScopesCardsAndCounts(t *testing.T) {
+	dp := NewDataProvider(createPrefixTaskDir(t), false)
+
+	got := boardCounts(t, dp, "groupBy=status&phase=alpha&prefix=TMD-")
+	if want := map[string]int{"pending": 1, "completed": 0}; !reflect.DeepEqual(got, want) {
+		t.Errorf("TMD- board = %v, want %v", got, want)
+	}
+
+	// An empty subset keeps the columns, each at zero.
+	if got, want := boardCounts(t, dp, "groupBy=status&prefix=ZZZ-"), (map[string]int{"pending": 0, "completed": 0}); !reflect.DeepEqual(got, want) {
+		t.Errorf("empty subset board = %v, want %v", got, want)
+	}
+
+	want := map[string]int{"pending": 2, "completed": 1}
+	if got := boardCounts(t, dp, "groupBy=status"); !reflect.DeepEqual(got, want) {
+		t.Errorf("all prefixes board = %v, want %v", got, want)
+	}
+}
+
+func statsFor(t *testing.T, dp *DataProvider, query string) metrics.Metrics {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	handleStats(dp)(rec, httptest.NewRequest(http.MethodGet, "/api/stats?"+query, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	var m metrics.Metrics
+	if err := json.Unmarshal(rec.Body.Bytes(), &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func TestHandleStats_PrefixScopesTotalsAndPhases(t *testing.T) {
+	dp := NewDataProvider(createPrefixTaskDir(t), false)
+
+	m := statsFor(t, dp, "phase=alpha&prefix=TMD-")
+	if m.TotalTasks != 1 || m.TasksByPhase["alpha"] != 1 || m.TasksByStatus["completed"] != 0 {
+		t.Errorf("TMD- stats = total %d phases %v statuses %v, want 1 task", m.TotalTasks, m.TasksByPhase, m.TasksByStatus)
+	}
+	if m := statsFor(t, dp, "prefix=ZZZ-"); m.TotalTasks != 0 || len(m.TasksByPhase) != 0 {
+		t.Errorf("empty subset stats = %+v, want zero", m)
+	}
+	if m := statsFor(t, dp, ""); m.TotalTasks != 3 || m.TasksByPhase["alpha"] != 3 {
+		t.Errorf("all prefixes stats = total %d phases %v, want 3", m.TotalTasks, m.TasksByPhase)
+	}
+}
+
+func TestHandleFeed_PrefixDropsUnrelatedBeforeLimit(t *testing.T) {
+	dir := t.TempDir()
+	// The CON entry is the most recent; limit=1 must still return the TMD one.
+	for id, ts := range map[string]string{"CON-001": "2099-01-02T10:00:00Z", "TMD-001": "2099-01-01T10:00:00Z"} {
+		wl := filepath.Join(dir, "sub", ".worklogs")
+		if err := os.MkdirAll(wl, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(wl, id+".md"), []byte("## "+ts+"\n\nnote for "+id+"\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dp := NewDataProvider(dir, false)
+
+	feedIDs := func(query string) []string {
+		rec := httptest.NewRecorder()
+		handleFeed(dp)(rec, httptest.NewRequest(http.MethodGet, "/api/feed?source=worklog&"+query, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body)
+		}
+		var entries []map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &entries); err != nil {
+			t.Fatal(err)
+		}
+		ids := []string{}
+		for _, e := range entries {
+			ids = append(ids, e["taskID"].(string))
+		}
+		return ids
+	}
+
+	if got := feedIDs("limit=1&prefix=TMD-"); !reflect.DeepEqual(got, []string{"TMD-001"}) {
+		t.Errorf("TMD- limit 1 = %v, want [TMD-001]", got)
+	}
+	if got := feedIDs("limit=1&prefix=ZZZ-"); len(got) != 0 {
+		t.Errorf("empty subset = %v, want none", got)
+	}
+	if got := feedIDs("limit=1"); !reflect.DeepEqual(got, []string{"CON-001"}) {
+		t.Errorf("all prefixes limit 1 = %v, want [CON-001]", got)
+	}
+}
+
+func TestFilterFeedByPrefix(t *testing.T) {
+	entries := []feed.FeedEntry{
+		{Message: "con only", TaskID: "CON-001"},
+		{Message: "file names tmd", Files: []feed.FileChange{{TaskID: "CON-002"}, {TaskID: "TMD-001"}}},
+		{Message: "files all con", Files: []feed.FileChange{{TaskID: "CON-002"}}},
+		{Message: "no id at all"},
+		{Message: "tmd own id", TaskID: "TMD-002"},
+	}
+	var got []string
+	for _, e := range filterFeedByPrefix(entries, "TMD-") {
+		got = append(got, e.Message)
+	}
+	want := []string{"file names tmd", "no id at all", "tmd own id"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("filtered = %v, want %v", got, want)
+	}
+	if n := len(filterFeedByPrefix(entries, "")); n != len(entries) {
+		t.Errorf("empty prefix kept %d of %d", n, len(entries))
 	}
 }

@@ -5,6 +5,10 @@ import { createGraphData } from "../test-utils/fixtures.ts";
 vi.mock("../hooks/use-graph.ts", () => ({ useGraph: vi.fn() }));
 vi.mock("../hooks/use-phase.tsx", () => ({ usePhase: () => ({ phase: null }) }));
 vi.mock("../hooks/use-project.ts", () => ({ useProject: () => ({ project: null }) }));
+vi.mock("../hooks/use-task-prefix.tsx", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../hooks/use-task-prefix.tsx")>()),
+  useTaskPrefix: () => ({ prefix: null, setPrefix: vi.fn() }),
+}));
 vi.mock("@xyflow/react", () => ({
   ReactFlowProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -35,7 +39,8 @@ vi.mock("../components/graph/GraphSearch.tsx", () => ({
 vi.mock("../components/graph/GraphLegend.tsx", () => ({
   GraphLegend: () => <div data-testid="graph-legend">Legend</div>,
 }));
-vi.mock("../components/graph/graph-utils.ts", () => ({
+vi.mock("../components/graph/graph-utils.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../components/graph/graph-utils.ts")>()),
   findMatchedNodeIds: () => new Set(),
   filterGraphByStatus: (data: unknown) => data,
 }));

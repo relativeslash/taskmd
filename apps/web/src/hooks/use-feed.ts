@@ -8,6 +8,7 @@ interface UseFeedOptions {
   limit?: number;
   scope?: string;
   project?: string | null;
+  prefix?: string | null;
 }
 
 export function useFeed(options: UseFeedOptions = {}) {
@@ -18,6 +19,7 @@ export function useFeed(options: UseFeedOptions = {}) {
   if (options.limit) params.set("limit", String(options.limit));
   if (options.scope) params.set("scope", options.scope);
   if (options.project) params.set("project", options.project);
+  if (options.prefix) params.set("prefix", options.prefix);
   const qs = params.toString();
   return useSWR<FeedEntry[]>(`/api/feed${qs ? `?${qs}` : ""}`, fetcher);
 }
