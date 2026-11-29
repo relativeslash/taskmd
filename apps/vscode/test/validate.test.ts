@@ -131,7 +131,7 @@ effort: large
     const issues = getIssues(`---
 id: "042"
 title: "Test"
-type: epic
+type: task
 ---`);
     const issue = issueFor(issues, "type");
     expect(issue).toBeDefined();
@@ -140,7 +140,7 @@ type: epic
   });
 
   it("allows valid type values", () => {
-    for (const t of ["feature", "bug", "improvement", "chore", "docs"]) {
+    for (const t of ["epic", "feature", "bug", "improvement", "chore", "docs"]) {
       const issues = getIssues(`---
 id: "042"
 title: "Test"

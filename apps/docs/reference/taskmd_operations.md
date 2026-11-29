@@ -239,7 +239,7 @@ Missing required fields produce an error per task.
 `small`, `medium`, `large`, `""` (empty)
 
 **Type** (invalid → warning, not error):
-`feature`, `bug`, `improvement`, `chore`, `docs`, `""` (empty)
+`epic`, `feature`, `bug`, `improvement`, `chore`, `docs`, `""` (empty)
 
 Empty values are always valid — they represent "not set."
 

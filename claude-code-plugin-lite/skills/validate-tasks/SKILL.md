@@ -37,7 +37,7 @@ The user's arguments are in `$ARGUMENTS` (e.g. a directory path to scope validat
    - `status`: must be one of: pending, in-progress, completed, in-review, blocked, cancelled
    - `priority`: must be one of: low, medium, high, critical
    - `effort`: must be one of: small, medium, large
-   - `type`: must be one of: feature, bug, improvement, chore, docs
+   - `type`: must be one of: epic, feature, bug, improvement, chore, docs
    - Error: "Invalid <field> value '<value>'. Valid values: <list>"
 
    **d. Unique IDs**

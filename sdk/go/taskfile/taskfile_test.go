@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/driangle/taskmd/sdk/go/effort"
+	"github.com/driangle/taskmd/sdk/go/model"
+	"github.com/driangle/taskmd/sdk/go/parser"
 )
 
 func createTestFile(t *testing.T, content string) string {
@@ -309,8 +311,15 @@ func TestValidateUpdateRequest_InvalidType(t *testing.T) {
 	}
 }
 
+func TestValidateUpdateRequest_TaskIsNotAType(t *testing.T) {
+	// "task" is any record, not a literal type value.
+	if errs := ValidateUpdateRequest(UpdateRequest{Type: strPtr("task")}, effort.Default()); len(errs) == 0 {
+		t.Error("expected 'task' to be rejected as a type")
+	}
+}
+
 func TestValidateUpdateRequest_ValidType(t *testing.T) {
-	for _, typ := range []string{"feature", "bug", "improvement", "chore", "docs"} {
+	for _, typ := range []string{"epic", "feature", "bug", "improvement", "chore", "docs"} {
 		errs := ValidateUpdateRequest(UpdateRequest{Type: strPtr(typ)}, effort.Default())
 		if len(errs) != 0 {
 			t.Errorf("expected no errors for type %q, got: %v", typ, errs)
@@ -791,5 +800,53 @@ func TestFindFrontmatterBounds(t *testing.T) {
 				t.Errorf("got (%d, %d), want (%d, %d)", open, closeIdx, tt.wantOpen, tt.wantClose)
 			}
 		})
+	}
+}
+
+func TestUpdateTaskFile_TypeEpic_RoundTrip(t *testing.T) {
+	path := createTestFile(t, noTagsTask)
+
+	if err := UpdateTaskFile(path, UpdateRequest{Type: strPtr("epic")}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	content, _ := os.ReadFile(path)
+	if !strings.Contains(string(content), "type: epic\n") {
+		t.Errorf("expected 'type: epic' in file, got:\n%s", content)
+	}
+	task, err := parser.ParseTaskFile(path)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if task.Type != model.TaskType("epic") {
+		t.Errorf("type = %q, want epic", task.Type)
+	}
+
+	// An unrelated edit keeps the type exactly.
+	if err := UpdateTaskFile(path, UpdateRequest{Status: strPtr("completed")}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	task, err = parser.ParseTaskFile(path)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if task.Type != model.TaskType("epic") {
+		t.Errorf("type after unrelated edit = %q, want epic", task.Type)
+	}
+}
+
+func TestUpdateTaskFile_FeatureStaysFeatureAndUntypedStaysUntyped(t *testing.T) {
+	featurePath := createTestFile(t, strings.Replace(noTagsTask, "effort: medium\n", "effort: medium\ntype: feature\n", 1))
+	untypedPath := createTestFile(t, noTagsTask)
+
+	for _, p := range []string{featurePath, untypedPath} {
+		if err := UpdateTaskFile(p, UpdateRequest{Status: strPtr("completed")}); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	}
+	if task, _ := parser.ParseTaskFile(featurePath); task.Type != model.TypeFeature {
+		t.Errorf("feature type = %q, want feature", task.Type)
+	}
+	if task, _ := parser.ParseTaskFile(untypedPath); task.Type != "" {
+		t.Errorf("untyped type = %q, want empty", task.Type)
 	}
 }

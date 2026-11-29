@@ -114,7 +114,7 @@ Visual board with tasks organized in columns.
 | Status | pending, in-progress, in-review, completed, blocked, cancelled | Standard kanban workflow |
 | Priority | critical, high, medium, low | Prioritization planning |
 | Effort | small, medium, large (or your configured `effort:` vocabulary) | Capacity planning |
-| Type | feature, bug, improvement, chore, docs | Work type classification |
+| Type | epic, feature, bug, improvement, chore, docs | Work type classification |
 | Group | Task groups (cli, web, docs...) | Team-based views |
 | Tag | One per unique tag | Feature-based organization |
 | Phase | One column per configured phase | Release/milestone planning |
@@ -277,7 +277,7 @@ The Board page includes interactive pill-based filters for narrowing displayed t
 - **Status** — pending, in-progress, in-review, completed, blocked, cancelled
 - **Priority** — critical, high, medium, low
 - **Effort** — small, medium, large, or the vocabulary set by `effort:` in `.taskmd.yaml`
-- **Type** — feature, bug, improvement, chore, docs
+- **Type** — epic, feature, bug, improvement, chore, docs
 - **Tags** — autocomplete dropdown with all available tags
 
 The effort pills, and the effort dropdown in the task edit form, follow the project's
@@ -424,7 +424,7 @@ Valid values:
 - **status**: `pending`, `in-progress`, `in-review`, `blocked`, `completed`, `cancelled`
 - **priority**: `low`, `medium`, `high`, `critical`
 - **effort**: `small`, `medium`, `large`
-- **type**: `feature`, `bug`, `improvement`, `chore`, `docs`
+- **type**: `epic`, `feature`, `bug`, `improvement`, `chore`, `docs`
 
 Returns the updated task detail on success, or a `400` with validation errors for invalid values.
 

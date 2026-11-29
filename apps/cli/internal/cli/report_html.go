@@ -98,7 +98,7 @@ func toHTMLData(data *reportData) htmlReportData {
 
 func buildTypeBreakdown(m *metrics.Metrics) []htmlBreakdownItem {
 	typeOrder := []model.TaskType{
-		model.TypeFeature, model.TypeBug, model.TypeImprovement,
+		model.TypeEpic, model.TypeFeature, model.TypeBug, model.TypeImprovement,
 		model.TypeChore, model.TypeDocs,
 	}
 	var items []htmlBreakdownItem

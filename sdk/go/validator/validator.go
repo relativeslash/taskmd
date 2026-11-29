@@ -187,6 +187,7 @@ func (v *Validator) checkInvalidFieldValues(tasks []*model.Task, result *Validat
 	}
 
 	validTypes := map[model.TaskType]bool{
+		model.TypeEpic:        true,
 		model.TypeFeature:     true,
 		model.TypeBug:         true,
 		model.TypeImprovement: true,
@@ -214,7 +215,7 @@ func (v *Validator) checkInvalidFieldValues(tasks []*model.Task, result *Validat
 
 		if !validTypes[task.Type] {
 			result.AddIssue(LevelWarning, task.ID, task.FilePath,
-				fmt.Sprintf("invalid type: '%s' (valid values: feature, bug, improvement, chore, docs)", task.Type))
+				fmt.Sprintf("invalid type: '%s' (valid values: epic, feature, bug, improvement, chore, docs)", task.Type))
 		}
 	}
 }

@@ -628,6 +628,27 @@ func TestHandleUpdateTask_Type(t *testing.T) {
 	}
 }
 
+func TestHandleUpdateTask_TypeEpic(t *testing.T) {
+	dir := createTestTaskDir(t)
+	dp := NewDataProvider(dir, false)
+
+	body := strings.NewReader(`{"type":"epic"}`)
+	req := httptest.NewRequest(http.MethodPut, "/api/tasks/001", body)
+	req.SetPathValue("id", "001")
+	rec := httptest.NewRecorder()
+
+	handleUpdateTask(dp, false, effort.Default())(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	content, _ := os.ReadFile(filepath.Join(dir, "001-task-one.md"))
+	if !strings.Contains(string(content), "type: epic") {
+		t.Errorf("expected file to contain 'type: epic', got:\n%s", string(content))
+	}
+}
+
 func TestHandleUpdateTask_InvalidType(t *testing.T) {
 	dir := createTestTaskDir(t)
 	dp := NewDataProvider(dir, false)

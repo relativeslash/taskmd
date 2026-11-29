@@ -51,6 +51,7 @@ var validPriorities = map[string]bool{
 }
 
 var validTypes = map[string]bool{
+	string(model.TypeEpic):        true,
 	string(model.TypeFeature):     true,
 	string(model.TypeBug):         true,
 	string(model.TypeImprovement): true,

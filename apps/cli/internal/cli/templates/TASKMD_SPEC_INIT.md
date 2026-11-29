@@ -27,7 +27,7 @@ Description and subtasks go here.
 | `status` | Recommended | `pending`, `in-progress`, `completed`, `in-review`, `blocked`, `cancelled` |
 | `priority` | No | `low`, `medium`, `high`, `critical` |
 | `effort` | No | `small` (< 2h), `medium` (2-8h), `large` (> 8h) |
-| `type` | No | `feature`, `bug`, `improvement`, `chore`, `docs` |
+| `type` | No | `epic`, `feature`, `bug`, `improvement`, `chore`, `docs` |
 | `dependencies` | No | Task IDs that must complete first (e.g., `["001", "015"]`) |
 | `tags` | No | Lowercase, hyphen-separated (e.g., `[core, api]`) |
 | `group` | No | Logical grouping (derived from directory if omitted) |

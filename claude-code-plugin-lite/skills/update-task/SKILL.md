@@ -31,7 +31,7 @@ The user's query is in `$ARGUMENTS` (e.g. "set task 042 to high priority and in-
    - **status**: Replace the `status: <old>` line with `status: <new>` — valid values: pending, in-progress, completed, in-review, blocked, cancelled
    - **priority**: Replace `priority: <old>` with `priority: <new>` — valid: low, medium, high, critical
    - **effort**: Replace `effort: <old>` with `effort: <new>` — valid: small, medium, large
-   - **type**: Replace `type: <old>` with `type: <new>` — valid: feature, bug, improvement, chore, docs
+   - **type**: Replace `type: <old>` with `type: <new>` — valid: epic, feature, bug, improvement, chore, docs
    - **owner**: Replace or add `owner: "<value>"`
    - **phase**: Replace or add `phase: "<value>"` — must match a phase `id` in `.taskmd.yaml`. If the phase doesn't exist yet, add it to the `phases` array in `.taskmd.yaml` first (see `SPEC_REFERENCE.md`)
    - **parent**: Replace or add `parent: "<value>"`

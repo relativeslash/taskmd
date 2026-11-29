@@ -161,6 +161,22 @@ func TestValidate_InvalidType(t *testing.T) {
 			wantErrs:     0,
 		},
 		{
+			name: "epic type is valid",
+			tasks: []*model.Task{
+				{ID: "001", Title: "Test", Type: model.TaskType("epic")},
+			},
+			wantWarnings: 0,
+			wantErrs:     0,
+		},
+		{
+			name: "task is not a type",
+			tasks: []*model.Task{
+				{ID: "001", Title: "Test", Type: model.TaskType("task")},
+			},
+			wantWarnings: 1,
+			wantErrs:     0,
+		},
+		{
 			name: "empty type is allowed",
 			tasks: []*model.Task{
 				{ID: "001", Title: "Test"},
