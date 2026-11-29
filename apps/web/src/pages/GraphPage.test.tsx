@@ -5,14 +5,6 @@ import { createGraphData } from "../test-utils/fixtures.ts";
 vi.mock("../hooks/use-graph.ts", () => ({ useGraph: vi.fn() }));
 vi.mock("../hooks/use-phase.tsx", () => ({ usePhase: () => ({ phase: null }) }));
 vi.mock("../hooks/use-project.ts", () => ({ useProject: () => ({ project: null }) }));
-interface GraphNode { id: string; [key: string]: unknown }
-interface GraphData { nodes?: GraphNode[]; edges?: unknown[] }
-vi.mock("../components/graph/useGraphLayout.ts", () => ({
-  useGraphLayout: (data: GraphData | undefined) => ({
-    nodes: data?.nodes?.map((n: GraphNode) => ({ id: n.id, data: n })) ?? [],
-    edges: data?.edges ?? [],
-  }),
-}));
 vi.mock("@xyflow/react", () => ({
   ReactFlowProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));

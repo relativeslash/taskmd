@@ -1,6 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { vi } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
 
 vi.mock("@xyflow/react", () => ({
   Handle: ({ type, position }: { type: string; position: string }) => (
@@ -66,5 +65,45 @@ describe("TaskNode", () => {
     );
 
     expect(container.querySelector('[data-priority="critical"]')).toBeInTheDocument();
+  });
+
+  it("has no fold control for a task without children", () => {
+    render(<TaskNode data={{ taskId: "001", label: "Task", status: "pending" }} />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("offers to collapse an expanded parent", () => {
+    const onToggle = vi.fn();
+    render(
+      <TaskNode
+        data={{ taskId: "FX-04", label: "Billing", status: "pending", expandable: true, expanded: true, onToggle }}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Collapse FX-04" });
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(button);
+    expect(onToggle).toHaveBeenCalledWith("FX-04");
+  });
+
+  it("offers to expand a collapsed parent", () => {
+    render(
+      <TaskNode
+        data={{ taskId: "FX-04", label: "Billing", status: "pending", expandable: true, expanded: false }}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Expand FX-04" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("does not let the fold control reach the node's own click handler", () => {
+    const onClick = vi.fn();
+    render(
+      <div onClick={onClick}>
+        <TaskNode
+          data={{ taskId: "FX-04", label: "Billing", status: "pending", expandable: true, expanded: true, onToggle: vi.fn() }}
+        />
+      </div>,
+    );
+    fireEvent.click(screen.getByRole("button"));
+    expect(onClick).not.toHaveBeenCalled();
   });
 });

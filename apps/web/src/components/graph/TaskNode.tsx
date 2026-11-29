@@ -24,6 +24,10 @@ interface TaskNodeData {
   taskId: string;
   highlighted?: boolean;
   dimmed?: boolean;
+  /** Set when the task has children in the graph. */
+  expandable?: boolean;
+  expanded?: boolean;
+  onToggle?: (taskId: string) => void;
 }
 
 export const TaskNode = memo(function TaskNode({ data }: { data: TaskNodeData }) {
@@ -41,7 +45,23 @@ export const TaskNode = memo(function TaskNode({ data }: { data: TaskNodeData })
         data-priority={data.priority ?? ""}
         className={`w-[200px] rounded-md border shadow-sm px-3 py-2 cursor-pointer transition-opacity duration-200 ${bg} ${priorityBorder} ${highlight} ${dim}`}
       >
-        <div className="text-[10px] text-gray-500 dark:text-gray-400 font-mono">{data.taskId}</div>
+        <div className="flex items-center justify-between">
+          <div className="text-[10px] text-gray-500 dark:text-gray-400 font-mono">{data.taskId}</div>
+          {data.expandable && (
+            <button
+              type="button"
+              aria-expanded={!!data.expanded}
+              aria-label={`${data.expanded ? "Collapse" : "Expand"} ${data.taskId}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                data.onToggle?.(data.taskId);
+              }}
+              className="nodrag text-[10px] leading-none px-1 rounded border border-gray-300 text-gray-600 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+            >
+              {data.expanded ? "−" : "+"}
+            </button>
+          )}
+        </div>
         <div className="text-xs font-medium text-gray-800 dark:text-gray-200 truncate" title={data.label}>
           {data.label}
         </div>
