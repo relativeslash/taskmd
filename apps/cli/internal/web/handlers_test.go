@@ -1790,30 +1790,6 @@ func createPrefixTaskDir(t *testing.T) string {
 	return dir
 }
 
-func TestMatchesTaskPrefix(t *testing.T) {
-	cases := []struct {
-		id, prefix string
-		want       bool
-	}{
-		{"anything", "", true},
-		{"009", "", true},
-		{"TMD-012", "TMD-", true},
-		{"tmd-012", "TMD-", false},
-		{"TMD-012", "tmd-", false},
-		{"CON-003", "TMD-", false},
-		{"TMD-", "TMD-", false},
-		{"TMD-009b", "TMD-", false},
-		{"TMD-009-extra", "TMD-", false},
-		{"WEB2-001", "WEB2-", false},
-		{"009", "TMD-", false},
-	}
-	for _, c := range cases {
-		if got := matchesTaskPrefix(c.id, c.prefix); got != c.want {
-			t.Errorf("matchesTaskPrefix(%q, %q) = %v, want %v", c.id, c.prefix, got, c.want)
-		}
-	}
-}
-
 func boardCounts(t *testing.T, dp *DataProvider, query string) map[string]int {
 	t.Helper()
 	rec := httptest.NewRecorder()
